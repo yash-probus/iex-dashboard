@@ -2,6 +2,7 @@ import axios from 'axios';
 import https from 'https';
 import fs from 'fs';
 import path from 'path';
+import { spawn } from 'child_process';
 import * as cheerio from 'cheerio';
 import { OA_GENERATORS } from './oa-generators.data';
 import seededMeaData from './seeded-mea-data.json';
@@ -13,6 +14,12 @@ export interface UpsldcRecord {
   version: string;
   despatchedDate: string;
   pdfUrl: string;
+  hasTraded?: boolean;
+  intraStateSchedule?: number;
+  draweeGrossInjection?: number;
+  interStateSchedule?: number;
+  totalShare?: number;
+  inspectedAt?: string;
 }
 
 export interface UpsldcGenerator {
@@ -217,12 +224,18 @@ export class UpsldcMeaService {
 
       const tradedInWindow = g.records.some(r => {
         const rScore = (r.year || 0) * 12 + (MONTH_MAP[r.month] || 0);
-        return rScore >= minWindowScore && rScore <= targetScore;
+        return rScore >= minWindowScore && rScore <= targetScore && r.hasTraded !== false;
       });
+
+      const allInspectedAndNoneTraded = g.records.length > 0 && g.records.every(r => r.hasTraded === false);
+
+      const status = allInspectedAndNoneTraded
+        ? ('NEVER_TRADED' as const)
+        : (tradedInWindow ? ('TRADING' as const) : ('NOT_TRADING_RECENT' as const));
 
       return {
         ...g,
-        status: tradedInWindow ? ('TRADING' as const) : ('NOT_TRADING_RECENT' as const)
+        status
       };
     });
 
@@ -563,24 +576,127 @@ export class UpsldcMeaService {
         g.latestPdfUrl = null;
         g.totalRecords = 0;
       } else {
-        const latest = g.records[0];
-        g.lastTradedMonth = latest.month;
-        g.lastTradedYear = latest.year;
-        g.lastTradedDate = latest.despatchedDate || null;
-        g.latestPdfUrl = latest.pdfUrl || null;
         g.totalRecords = g.records.length;
+        g.latestPdfUrl = g.records[0]?.pdfUrl || null;
 
-        const score = latest.year * 12 + (MONTH_MAP[latest.month] || 0);
-        
-        // If traded in the latest published billing month in UP, considered TRADING
-        // Otherwise, marked as NOT_TRADING_RECENT (missed latest month or stopped trading)
-        if (maxOverallScore > 0 && score === maxOverallScore) {
-          g.status = 'TRADING';
+        // Traded records according to Option B (hasTraded === true)
+        const tradedRecords = g.records.filter(r => r.hasTraded === true);
+        const uninspectedRecords = g.records.filter(r => r.hasTraded === undefined);
+
+        if (tradedRecords.length === 0 && uninspectedRecords.length === 0) {
+          // All records inspected, and all have hasTraded === false!
+          g.status = 'NEVER_TRADED';
+          g.lastTradedMonth = null;
+          g.lastTradedYear = null;
+          g.lastTradedDate = null;
         } else {
-          g.status = 'NOT_TRADING_RECENT';
+          // Pick latest traded record, or latest uninspected if none verified yet
+          const latest = tradedRecords.length > 0 ? tradedRecords[0] : g.records[0];
+          g.lastTradedMonth = latest.hasTraded === false ? null : latest.month;
+          g.lastTradedYear = latest.hasTraded === false ? null : latest.year;
+          g.lastTradedDate = latest.despatchedDate || null;
+
+          const score = latest.year * 12 + (MONTH_MAP[latest.month] || 0);
+          
+          if (maxOverallScore > 0 && score === maxOverallScore && latest.hasTraded !== false) {
+            g.status = 'TRADING';
+          } else {
+            g.status = 'NOT_TRADING_RECENT';
+          }
         }
       }
     }
+  }
+
+  /**
+   * Inspect Page 1 of a PDF strictly in-memory (NEVER saves the PDF to disk)
+   */
+  public static async inspectPdfPage1(pdfUrl: string): Promise<{
+    hasTraded: boolean;
+    intraStateSchedule: number;
+    draweeGrossInjection: number;
+    interStateSchedule?: number;
+    totalShare?: number;
+  }> {
+    if (!pdfUrl) {
+      return { hasTraded: false, intraStateSchedule: 0, draweeGrossInjection: 0 };
+    }
+
+    try {
+      // Download directly into memory buffer - never written to disk
+      const response = await axios.get(pdfUrl, {
+        responseType: 'arraybuffer',
+        httpsAgent,
+        timeout: 25000,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)'
+        }
+      });
+
+      const pdfBuffer = Buffer.from(response.data);
+
+      return await new Promise((resolve) => {
+        const scriptPath = path.join(process.cwd(), 'scripts/parse_upsldc_mea_pdf.py');
+        const venvPythonPath = path.join(process.cwd(), 'venv/bin/python');
+        const pythonExecutable = fs.existsSync(venvPythonPath) ? venvPythonPath : 'python3';
+
+        const proc = spawn(pythonExecutable, [scriptPath, '--stdin']);
+        let stdoutData = '';
+
+        proc.stdout.on('data', (d) => { stdoutData += d.toString(); });
+        proc.on('close', () => {
+          try {
+            const parsed = JSON.parse(stdoutData.trim());
+            resolve({
+              hasTraded: Boolean(parsed.hasTraded),
+              intraStateSchedule: Number(parsed.intraStateSchedule || 0),
+              draweeGrossInjection: Number(parsed.draweeGrossInjection || 0),
+              interStateSchedule: Number(parsed.interStateSchedule || 0),
+              totalShare: Number(parsed.totalShare || 0)
+            });
+          } catch {
+            resolve({ hasTraded: false, intraStateSchedule: 0, draweeGrossInjection: 0 });
+          }
+        });
+        proc.on('error', (err) => {
+          console.warn('[UpsldcMeaService] Error executing Python PDF inspector:', err.message);
+          resolve({ hasTraded: false, intraStateSchedule: 0, draweeGrossInjection: 0 });
+        });
+
+        proc.stdin.write(pdfBuffer);
+        proc.stdin.end();
+      });
+    } catch (err: any) {
+      console.warn(`[UpsldcMeaService] Error downloading/inspecting PDF for ${pdfUrl}:`, err.message);
+      return { hasTraded: false, intraStateSchedule: 0, draweeGrossInjection: 0 };
+    }
+  }
+
+  /**
+   * Inspect all records of a specific generator in-memory and update status
+   */
+  public static async inspectGeneratorPdfs(genId: string): Promise<UpsldcGenerator | null> {
+    const map = this.getGeneratorsMap();
+    const g = map[genId];
+    if (!g || !g.records || g.records.length === 0) {
+      return g || null;
+    }
+
+    for (const r of g.records) {
+      if (r.pdfUrl && r.hasTraded === undefined) {
+        const inspection = await this.inspectPdfPage1(r.pdfUrl);
+        r.hasTraded = inspection.hasTraded;
+        r.intraStateSchedule = inspection.intraStateSchedule;
+        r.draweeGrossInjection = inspection.draweeGrossInjection;
+        r.interStateSchedule = inspection.interStateSchedule;
+        r.totalShare = inspection.totalShare;
+        r.inspectedAt = new Date().toISOString();
+      }
+    }
+
+    this.recalculateStatuses(map);
+    this.saveGeneratorsMap(map);
+    return map[genId];
   }
 
   /**

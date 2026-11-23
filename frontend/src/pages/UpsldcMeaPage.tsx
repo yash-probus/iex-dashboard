@@ -24,7 +24,12 @@ import {
   Alert,
   alpha,
   useTheme,
-  InputAdornment
+  InputAdornment,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Divider
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -35,7 +40,11 @@ import {
   WarningAmber as WarningIcon,
   HelpOutline as HelpIcon,
   Schedule as ScheduleIcon,
-  PlayArrow as PlayIcon
+  PlayArrow as PlayIcon,
+  Close as CloseIcon,
+  OpenInNew as OpenInNewIcon,
+  FactCheck as FactCheckIcon,
+  Visibility as VisibilityIcon
 } from '@mui/icons-material';
 import { apiClient } from '../api/client';
 
@@ -46,6 +55,10 @@ export interface UpsldcRecord {
   version: string;
   despatchedDate: string;
   pdfUrl: string;
+  hasTraded?: boolean;
+  intraStateSchedule?: number;
+  draweeGrossInjection?: number;
+  interStateSchedule?: number;
 }
 
 export interface UpsldcGenerator {
@@ -119,6 +132,32 @@ export default function UpsldcMeaPage() {
   const [exporting, setExporting] = useState(false);
   const [syncingGenerators, setSyncingGenerators] = useState(false);
   const [syncAlert, setSyncAlert] = useState<{ type: 'success' | 'info'; text: string } | null>(null);
+
+  // Detail Modal & In-Memory PDF Inspection
+  const [selectedGenerator, setSelectedGenerator] = useState<UpsldcGenerator | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [inspectingGenId, setInspectingGenId] = useState<string | null>(null);
+
+  const handleOpenDetail = (g: UpsldcGenerator) => {
+    setSelectedGenerator(g);
+    setDetailModalOpen(true);
+  };
+
+  const handleInspectGenerator = async (genId: string) => {
+    try {
+      setInspectingGenId(genId);
+      const res = await apiClient.post(`/upsldc-mea/inspect/${genId}`);
+      if (res.data?.success && res.data?.data) {
+        const updatedGen = res.data.data;
+        setSelectedGenerator(updatedGen);
+        setGenerators(prev => prev.map(g => g.genId === genId ? updatedGen : g));
+      }
+    } catch (err: any) {
+      console.error('[UpsldcMeaPage] Inspection failed:', err);
+    } finally {
+      setInspectingGenId(null);
+    }
+  };
 
   // Filters & Pagination - defaults to 'NOT_TRADED_3_MONTHS' as requested
   const [search, setSearch] = useState('');
@@ -715,7 +754,9 @@ export default function UpsldcMeaPage() {
                     <TableRow
                       key={g.genId}
                       hover
+                      onClick={() => handleOpenDetail(g)}
                       sx={{
+                        cursor: 'pointer',
                         bgcolor: isInactive ? alpha('#FEF2F2', 0.5) : 'inherit',
                         '&:hover': { bgcolor: isInactive ? '#FEE2E2 !important' : '#F8FAFC !important' }
                       }}
@@ -776,6 +817,179 @@ export default function UpsldcMeaPage() {
           }}
         />
       </Paper>
+
+      {/* Customer Detail & PDF Verification Modal */}
+      <Dialog
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        maxWidth="md"
+        fullWidth
+        PaperProps={{
+          sx: { borderRadius: 3, p: 1 }
+        }}
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 700, color: '#0F172A' }}>
+              {selectedGenerator?.name}
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
+              <Chip label={`UPSLDC ID: ${selectedGenerator?.genId}`} size="small" sx={{ fontWeight: 600, bgcolor: '#F1F5F9' }} />
+              {selectedGenerator && getStatusChip(selectedGenerator.status)}
+              <Typography variant="caption" sx={{ color: '#64748B' }}>
+                Last Traded: <strong>{selectedGenerator?.lastTradedMonth ? `${selectedGenerator.lastTradedMonth} ${selectedGenerator.lastTradedYear}` : 'Never Traded'}</strong>
+              </Typography>
+            </Box>
+          </Box>
+          <IconButton onClick={() => setDetailModalOpen(false)} size="small">
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+
+        <Divider />
+
+        <DialogContent sx={{ pt: 2.5 }}>
+          {/* Explanation Alert for Option B */}
+          <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              Option B Trading Verification (Page 1 Check):
+            </Typography>
+            <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
+              We inspect Page 1 of the official UPSLDC Monthly Energy Account PDF. If both <strong>Intra-state Schedule</strong> and <strong>Share of Drawee Injection (B)</strong> are <strong>0.00 MWh</strong>, the entity did not trade power in that month.
+              <br />
+              <em>* Note: PDFs are processed in-memory directly in RAM and are <strong>never stored on disk</strong>.</em>
+            </Typography>
+          </Alert>
+
+          {/* Action Header */}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1E293B' }}>
+              Monthly Statements ({selectedGenerator?.records?.length || 0} Months)
+            </Typography>
+            {selectedGenerator && (
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={inspectingGenId === selectedGenerator.genId ? <CircularProgress size={16} color="inherit" /> : <FactCheckIcon fontSize="small" />}
+                disabled={inspectingGenId === selectedGenerator.genId}
+                onClick={() => handleInspectGenerator(selectedGenerator.genId)}
+                sx={{
+                  bgcolor: '#0284C7',
+                  '&:hover': { bgcolor: '#0369A1' },
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  borderRadius: 2
+                }}
+              >
+                {inspectingGenId === selectedGenerator.genId ? 'Inspecting Page 1...' : 'Verify All Months (Page 1)'}
+              </Button>
+            )}
+          </Box>
+
+          {/* Monthly Records Table */}
+          <TableContainer sx={{ border: '1px solid #E2E8F0', borderRadius: 2, maxHeight: 380 }}>
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow sx={{ bgcolor: '#F8FAFC' }}>
+                  <TableCell sx={{ fontWeight: 700, bgcolor: '#F8FAFC' }}>Month & Year</TableCell>
+                  <TableCell sx={{ fontWeight: 700, bgcolor: '#F8FAFC', textAlign: 'right' }}>Intra-state Schedule (MWh)</TableCell>
+                  <TableCell sx={{ fontWeight: 700, bgcolor: '#F8FAFC', textAlign: 'right' }}>Drawee Injection (B) (MWh)</TableCell>
+                  <TableCell sx={{ fontWeight: 700, bgcolor: '#F8FAFC', textAlign: 'center' }}>Traded Status</TableCell>
+                  <TableCell sx={{ fontWeight: 700, bgcolor: '#F8FAFC', textAlign: 'center' }}>Action</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {!selectedGenerator?.records || selectedGenerator.records.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} sx={{ textAlign: 'center', py: 3, color: '#64748B' }}>
+                      No statements published for this entity on UPSLDC portal.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  selectedGenerator.records.map((r, rIdx) => {
+                    const isChecked = r.hasTraded !== undefined;
+                    const isTraded = r.hasTraded === true;
+
+                    return (
+                      <TableRow key={rIdx} hover>
+                        <TableCell sx={{ fontWeight: 600, color: '#0F172A' }}>
+                          {r.month} {r.year} <Typography component="span" variant="caption" sx={{ color: '#94A3B8' }}>(v{r.version})</Typography>
+                        </TableCell>
+
+                        {/* Column 1: Intra-state Schedule */}
+                        <TableCell sx={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          {isChecked ? (
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: Number(r.intraStateSchedule || 0) > 0 ? '#15803D' : '#64748B' }}>
+                              {Number(r.intraStateSchedule || 0).toFixed(6)}
+                            </Typography>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: '#94A3B8' }}>-</Typography>
+                          )}
+                        </TableCell>
+
+                        {/* Column 2: Share of Drawee Injection (B) */}
+                        <TableCell sx={{ textAlign: 'right', fontFamily: 'monospace' }}>
+                          {isChecked ? (
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: Number(r.draweeGrossInjection || 0) > 0 ? '#15803D' : '#64748B' }}>
+                              {Number(r.draweeGrossInjection || 0).toFixed(6)}
+                            </Typography>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: '#94A3B8' }}>-</Typography>
+                          )}
+                        </TableCell>
+
+                        {/* Traded Status */}
+                        <TableCell sx={{ textAlign: 'center' }}>
+                          {!isChecked ? (
+                            <Chip label="Not Checked" size="small" sx={{ bgcolor: '#F1F5F9', color: '#64748B', fontSize: '0.75rem' }} />
+                          ) : isTraded ? (
+                            <Chip
+                              label="TRADED"
+                              size="small"
+                              sx={{ bgcolor: '#DCFCE7', color: '#15803D', fontWeight: 700, fontSize: '0.75rem', border: '1px solid #BBF7D0' }}
+                            />
+                          ) : (
+                            <Chip
+                              label="NOT TRADED (0.00 MWh)"
+                              size="small"
+                              sx={{ bgcolor: '#FEE2E2', color: '#B91C1C', fontWeight: 700, fontSize: '0.75rem', border: '1px solid #FECACA' }}
+                            />
+                          )}
+                        </TableCell>
+
+                        {/* View PDF */}
+                        <TableCell sx={{ textAlign: 'center' }}>
+                          {r.pdfUrl ? (
+                            <Button
+                              size="small"
+                              variant="text"
+                              href={r.pdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              startIcon={<OpenInNewIcon fontSize="small" />}
+                              sx={{ textTransform: 'none', fontSize: '0.75rem', color: '#0284C7' }}
+                            >
+                              PDF
+                            </Button>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: '#94A3B8' }}>No link</Typography>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDetailModalOpen(false)} sx={{ textTransform: 'none', fontWeight: 600 }}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

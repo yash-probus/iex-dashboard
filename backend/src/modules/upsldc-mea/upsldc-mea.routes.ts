@@ -12,6 +12,7 @@ router.get('/generator/:genId', UpsldcMeaController.getGeneratorById);
 router.post('/scrape', UpsldcMeaController.triggerScrape);
 router.get('/scrape/status', UpsldcMeaController.getScrapeStatus);
 router.post('/sync-generators', UpsldcMeaController.syncGenerators);
+router.post('/inspect/:genId', UpsldcMeaController.inspectGenerator);
 
 // 3. Export Excel
 router.get('/export-excel', UpsldcMeaController.exportExcel);

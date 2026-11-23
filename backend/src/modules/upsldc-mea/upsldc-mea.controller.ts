@@ -98,6 +98,36 @@ export class UpsldcMeaController {
   }
 
   /**
+   * POST /api/upsldc-mea/inspect/:genId
+   * Inspects all PDF Page 1s in-memory for a generator to determine exact traded status
+   */
+  public static async inspectGenerator(req: Request, res: Response): Promise<void> {
+    try {
+      const genId = String(req.params.genId);
+      const generator = await UpsldcMeaService.inspectGeneratorPdfs(genId);
+      if (!generator) {
+        res.status(404).json({
+          success: false,
+          message: `Generator ${genId} not found`
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        data: generator,
+        message: `Successfully inspected PDFs for ${generator.name}`
+      });
+    } catch (error: any) {
+      console.error('[UpsldcMeaController] Error inspecting generator:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || 'Inspection failed'
+      });
+    }
+  }
+
+  /**
    * POST /api/upsldc-mea/scrape
    * Triggers an on-demand live scrape
    */
