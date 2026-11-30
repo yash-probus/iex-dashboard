@@ -168,6 +168,7 @@ export default function CommercialProposalModal({
 
   // Section 3: Fixed Recurring Charges
   const [iexAnnualFee, setIexAnnualFee] = useState('100000');
+  const [upsldcAnnualRegistration, setUpsldcAnnualRegistration] = useState('15000');
   const [sldcMonthlyNoc, setSldcMonthlyNoc] = useState('7000');
   const [st11Settlement, setSt11Settlement] = useState('25000');
 
@@ -197,6 +198,7 @@ export default function CommercialProposalModal({
       setBankGuaranteeCost(String(Math.round(mwVal * 150000)));
 
       setIexAnnualFee('100000');
+      setUpsldcAnnualRegistration('15000');
       setSldcMonthlyNoc('7000');
       setSt11Settlement('25000');
 
@@ -271,6 +273,7 @@ export default function CommercialProposalModal({
         utility_liaisoning_cost: Number(utilityLiaisoningCost) || 300000,
         bank_guarantee_cost: Number(bankGuaranteeCost) || Math.round(getLoadInMWNumber(sanctionedLoad) * 150000) || 135000,
         iex_annual_fee: Number(iexAnnualFee) || 100000,
+        upsldc_annual_registration: Number(upsldcAnnualRegistration) || 15000,
         sldc_monthly_noc: Number(sldcMonthlyNoc) || 7000,
         st11_settlement: Number(st11Settlement) || 25000,
         trading_margin: tradingMargin,
@@ -475,7 +478,15 @@ export default function CommercialProposalModal({
               {/* Section 3: Fixed Recurring */}
               <TableRow sx={{ bgcolor: '#F1F5F9' }}>
                 <TableCell sx={{ fontWeight: 700, textAlign: 'center' }}>3</TableCell>
-                <TableCell colSpan={4} sx={{ fontWeight: 700 }}>Fixed Recurring Charges</TableCell>
+                <TableCell colSpan={3} sx={{ fontWeight: 700 }}>Fixed Recurring Charges</TableCell>
+                <TableCell sx={{ fontWeight: 700, textAlign: 'right', pr: 3 }}>
+                  ₹{(
+                    (Number(iexAnnualFee) || 0) +
+                    (Number(upsldcAnnualRegistration) || 0) +
+                    (Number(sldcMonthlyNoc) || 0) +
+                    (Number(st11Settlement) || 0)
+                  ).toLocaleString('en-IN')}
+                </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell sx={{ textAlign: 'center' }}>3.1</TableCell>
@@ -486,13 +497,20 @@ export default function CommercialProposalModal({
               </TableRow>
               <TableRow>
                 <TableCell sx={{ textAlign: 'center' }}>3.2</TableCell>
+                <TableCell><Typography variant="body2">UPSLDC Annual Registration</Typography></TableCell>
+                <TableCell sx={{ textAlign: 'center' }}>Lot</TableCell>
+                <TableCell sx={{ textAlign: 'center' }}>Annual</TableCell>
+                <TableCell><TextField size="small" type="number" fullWidth InputProps={{ startAdornment: '₹' }} value={upsldcAnnualRegistration} onChange={(e) => setUpsldcAnnualRegistration(e.target.value)} /></TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell sx={{ textAlign: 'center' }}>3.3</TableCell>
                 <TableCell><Typography variant="body2">UPSLDC Monthly NOC Charges</Typography></TableCell>
                 <TableCell sx={{ textAlign: 'center' }}>Lot</TableCell>
                 <TableCell sx={{ textAlign: 'center' }}>Monthly</TableCell>
                 <TableCell><TextField size="small" type="number" fullWidth InputProps={{ startAdornment: '₹' }} value={sldcMonthlyNoc} onChange={(e) => setSldcMonthlyNoc(e.target.value)} /></TableCell>
               </TableRow>
               <TableRow>
-                <TableCell sx={{ textAlign: 'center' }}>3.3</TableCell>
+                <TableCell sx={{ textAlign: 'center' }}>3.4</TableCell>
                 <TableCell><Typography variant="body2">ST-11 & Bill Settlement</Typography></TableCell>
                 <TableCell sx={{ textAlign: 'center' }}>Lot</TableCell>
                 <TableCell sx={{ textAlign: 'center' }}>Monthly</TableCell>

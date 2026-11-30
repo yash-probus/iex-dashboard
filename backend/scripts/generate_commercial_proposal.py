@@ -253,9 +253,10 @@ def generate_proposal(data_json):
         c_bg = safe_float(data.get('bank_guarantee_cost'), default_bg)
         
         c_iex = safe_float(data.get('iex_annual_fee'), 100000)
+        c_upsldc_annual = safe_float(data.get('upsldc_annual_registration') or data.get('upsldc_annual_fee'), 15000)
         c_noc = safe_float(data.get('sldc_monthly_noc'), 7000)
         c_st11 = safe_float(data.get('st11_settlement'), 25000)
-        c_total_recurring = c_iex + c_noc + c_st11
+        c_total_recurring = c_iex + c_upsldc_annual + c_noc + c_st11
         
         tm = str(data.get('trading_margin', '2p/kWh'))
         pf = str(data.get('platform_fee', '2p/kWh'))
@@ -263,62 +264,83 @@ def generate_proposal(data_json):
         if not vs.endswith('%'): vs += '%'
         smart = safe_float(data.get('smart_metering_infra'), 125000)
 
-        # Row 1: ABT Metering Total
-        if len(t3.rows) > 1: set_cell_value(t3.rows[1].cells[-1], format_rupee(c_total_abt), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 2: Supply
-        if len(t3.rows) > 2: 
-            supply_cell = t3.rows[2].cells[1]
-            indoor_count = data.get('indoor_ctpt_count')
-            remove_outdoor = data.get('remove_outdoor_supply')
-            for p in supply_cell.paragraphs:
-                for r in p.runs:
-                    if 'Supply:' in r.text:
-                        r.underline = True
-                        set_run_font(r, font_name="Aptos", size_pt=10, underline=True)
-                    if indoor_count and 'Indoor Meter Cubical' in r.text:
-                        r.text = r.text.replace('1 Nos.', indoor_count)
-                    elif indoor_count and '1 Nos.' in r.text and 'Outdoor' not in r.text and 'Indoor' not in r.text:
-                        r.text = r.text.replace('1 Nos.', indoor_count)
-                    if remove_outdoor and 'Outdoor CT/PT Unit' in r.text:
-                        r.text = ''
-            set_cell_value(t3.rows[2].cells[-1], format_rupee(c_supply), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-            
-        # Row 3: Service
-        if len(t3.rows) > 3: set_cell_value(t3.rows[3].cells[-1], format_rupee(c_service), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 4: Liaisoning
-        if len(t3.rows) > 4: set_cell_value(t3.rows[4].cells[-1], format_rupee(c_liaison), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 5: SLDC Security Deposit Total
-        if len(t3.rows) > 5: set_cell_value(t3.rows[5].cells[-1], format_rupee(c_bg), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 6: UPSLDC Bank Guarantee
-        if len(t3.rows) > 6: set_cell_value(t3.rows[6].cells[-1], format_rupee(c_bg), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 7: Fixed Recurring Charges Total
-        if len(t3.rows) > 7: set_cell_value(t3.rows[7].cells[-1], format_rupee(c_total_recurring), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 8: IEX Annual
-        if len(t3.rows) > 8: set_cell_value(t3.rows[8].cells[-1], format_rupee(c_iex), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 9: NOC
-        if len(t3.rows) > 9: set_cell_value(t3.rows[9].cells[-1], format_rupee(c_noc), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 10: ST-11
-        if len(t3.rows) > 10: set_cell_value(t3.rows[10].cells[-1], format_rupee(c_st11), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 12: Trading Margin
-        if len(t3.rows) > 12: set_cell_value(t3.rows[12].cells[-1], tm, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 13: Platform Fee
-        if len(t3.rows) > 13: set_cell_value(t3.rows[13].cells[-1], pf, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 14: Value Share
-        if len(t3.rows) > 14: set_cell_value(t3.rows[14].cells[-1], vs, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
-        
-        # Row 15: Smart Metering
-        if len(t3.rows) > 15: set_cell_value(t3.rows[15].cells[-1], format_rupee(smart), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+        # Ensure UPSLDC Annual Registration row exists in t3
+        has_upsldc_annual = any('UPSLDC Annual Registration' in r.cells[1].text for r in t3.rows if len(r.cells) > 1)
+        if not has_upsldc_annual:
+            import copy
+            iex_idx = None
+            for idx, r in enumerate(t3.rows):
+                if len(r.cells) > 1 and 'IEX Annual Membership Fees' in r.cells[1].text:
+                    iex_idx = idx
+                    break
+            if iex_idx is not None:
+                iex_row = t3.rows[iex_idx]
+                new_tr = copy.deepcopy(iex_row._tr)
+                iex_row._tr.addnext(new_tr)
+                new_row = docx.table._Row(new_tr, t3)
+                set_cell_value(new_row.cells[0], '3.2', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10)
+                set_cell_value(new_row.cells[1], 'UPSLDC Annual Registration', align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10)
+                set_cell_value(new_row.cells[2], 'Lot', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10)
+                set_cell_value(new_row.cells[3], 'Annual', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10)
+                set_cell_value(new_row.cells[4], format_rupee(c_upsldc_annual), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+
+        # Renumber subsequent recurring rows
+        for r in t3.rows:
+            if len(r.cells) > 1:
+                if 'UPSLDC Monthly NOC Charges' in r.cells[1].text:
+                    set_cell_value(r.cells[0], '3.3', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10)
+                elif 'Bill Settlement' in r.cells[1].text:
+                    set_cell_value(r.cells[0], '3.4', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10)
+
+        # Update pricing across rows by matching label
+        for r in t3.rows:
+            if len(r.cells) < 2:
+                continue
+            r_label = r.cells[1].text.strip()
+            if 'ABT Metering Setup' in r_label and len(r.cells) > 4:
+                set_cell_value(r.cells[-1], format_rupee(c_total_abt), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Supply:' in r_label:
+                supply_cell = r.cells[1]
+                indoor_count = data.get('indoor_ctpt_count')
+                remove_outdoor = data.get('remove_outdoor_supply')
+                for p in supply_cell.paragraphs:
+                    for run_item in p.runs:
+                        if 'Supply:' in run_item.text:
+                            run_item.underline = True
+                            set_run_font(run_item, font_name="Aptos", size_pt=10, underline=True)
+                        if indoor_count and 'Indoor Meter Cubical' in run_item.text:
+                            run_item.text = run_item.text.replace('1 Nos.', indoor_count)
+                        elif indoor_count and '1 Nos.' in run_item.text and 'Outdoor' not in run_item.text and 'Indoor' not in run_item.text:
+                            run_item.text = run_item.text.replace('1 Nos.', indoor_count)
+                        if remove_outdoor and 'Outdoor CT/PT Unit' in run_item.text:
+                            run_item.text = ''
+                set_cell_value(r.cells[-1], format_rupee(c_supply), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Installation, Commissioning, Testing & Sealing' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_service), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Utility Liaisoning & Consultancy' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_liaison), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'SLDC Security Deposit (Refundable)' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_bg), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'UPSLDC Bank Guarantee' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_bg), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Fixed Recurring Charges' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_total_recurring), bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'IEX Annual Membership Fees' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_iex), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'UPSLDC Annual Registration' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_upsldc_annual), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'UPSLDC Monthly NOC Charges' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_noc), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Bill Settlement' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(c_st11), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Probus Trading Margin' in r_label:
+                set_cell_value(r.cells[-1], tm, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Probus Platform Fees' in r_label:
+                set_cell_value(r.cells[-1], pf, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Probus Value Share' in r_label:
+                set_cell_value(r.cells[-1], vs, align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
+            elif 'Smart Metering Infra' in r_label:
+                set_cell_value(r.cells[-1], format_rupee(smart), align=WD_ALIGN_PARAGRAPH.RIGHT, size_pt=10)
 
     # 4. Update Terms & Conditions Table
     for t in doc.tables:

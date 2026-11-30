@@ -79,6 +79,7 @@ export class ProposalService {
       clientData.abt_service_cost = clientData.abt_service_cost || defaultService;
       clientData.utility_liaisoning_cost = clientData.utility_liaisoning_cost || defaultLiaison;
       clientData.smart_metering_infra = clientData.smart_metering_infra || defaultSmart;
+      clientData.upsldc_annual_registration = clientData.upsldc_annual_registration || 15000;
       clientData.indoor_ctpt_count = indoorCount;
       clientData.remove_outdoor_supply = removeOutdoorSupply;
 
@@ -222,9 +223,10 @@ export class ProposalService {
           const c_bg = Number(clientData.bank_guarantee_cost) || defaultBg;
           
           const c_iex = Number(clientData.iex_annual_fee) || 100000;
+          const c_upsldc_annual = Number(clientData.upsldc_annual_registration || clientData.upsldc_annual_fee) || 15000;
           const c_noc = Number(clientData.sldc_monthly_noc) || 7000;
           const c_st11 = Number(clientData.st11_settlement) || 25000;
-          const c_total_recurring = c_iex + c_noc + c_st11;
+          const c_total_recurring = c_iex + c_upsldc_annual + c_noc + c_st11;
           
           const tm = String(clientData.trading_margin || '2p/kWh');
           const pf = String(clientData.platform_fee || '2p/kWh');
@@ -245,15 +247,28 @@ export class ProposalService {
           if (rows[5]) rows[5] = setLastCellText(rows[5], formatRupee(c_bg), true);
           if (rows[6]) rows[6] = setLastCellText(rows[6], formatRupee(c_bg), false);
           
-          if (rows[7]) rows[7] = setLastCellText(rows[7], formatRupee(c_total_recurring), true);
-          if (rows[8]) rows[8] = setLastCellText(rows[8], formatRupee(c_iex), false);
-          if (rows[9]) rows[9] = setLastCellText(rows[9], formatRupee(c_noc), false);
-          if (rows[10]) rows[10] = setLastCellText(rows[10], formatRupee(c_st11), false);
-          
-          if (rows[12]) rows[12] = setLastCellText(rows[12], tm, false);
-          if (rows[13]) rows[13] = setLastCellText(rows[13], pf, false);
-          if (rows[14]) rows[14] = setLastCellText(rows[14], vs, false);
-          if (rows[15]) rows[15] = setLastCellText(rows[15], formatRupee(smart), false);
+          for (let ri = 0; ri < rows.length; ri++) {
+            const rXml = rows[ri];
+            if (rXml.includes('Fixed Recurring Charges')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(c_total_recurring), true);
+            } else if (rXml.includes('IEX Annual Membership Fees')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(c_iex), false);
+            } else if (rXml.includes('UPSLDC Annual Registration')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(c_upsldc_annual), false);
+            } else if (rXml.includes('UPSLDC Monthly NOC Charges')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(c_noc), false);
+            } else if (rXml.includes('Bill Settlement')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(c_st11), false);
+            } else if (rXml.includes('Probus Trading Margin')) {
+              rows[ri] = setLastCellText(rows[ri], tm, false);
+            } else if (rXml.includes('Probus Platform Fees')) {
+              rows[ri] = setLastCellText(rows[ri], pf, false);
+            } else if (rXml.includes('Probus Value Share')) {
+              rows[ri] = setLastCellText(rows[ri], vs, false);
+            } else if (rXml.includes('Smart Metering Infra')) {
+              rows[ri] = setLastCellText(rows[ri], formatRupee(smart), false);
+            }
+          }
           
         } else if (match.includes('Terms &amp; Conditions') || match.includes('Terms & Conditions')) {
           // Terms & Conditions Table
