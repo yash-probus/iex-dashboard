@@ -98,13 +98,20 @@ def ensure_uniform_font(doc, target_font="Aptos"):
             fix_run(r)
 
     for t in doc.tables:
-        is_terms_table = any('Terms & Conditions' in cell.text for row in t.rows for cell in row.cells)
         for ri, row in enumerate(t.rows):
-            force_row_black = is_terms_table and ri > 0
             for c in row.cells:
                 for p in c.paragraphs:
                     for r in p.runs:
-                        fix_run(r, force_black=force_row_black)
+                        rPr = r._element.rPr
+                        w_color = rPr.find(qn('w:color')) if rPr is not None else None
+                        c_val = w_color.get(qn('w:val')) if w_color is not None else None
+                        # Don't force white header text to black
+                        if c_val and c_val.upper() in ['FFFFFF', 'WHITE']:
+                            fix_run(r, force_black=False)
+                        else:
+                            # For content rows (ri > 0) or any reddish color, force to pure black
+                            force_black = (ri > 0) or (c_val is not None and is_reddish(c_val))
+                            fix_run(r, force_black=force_black)
 
     for s in doc.sections:
         if s.header:
@@ -347,6 +354,7 @@ def generate_proposal(data_json):
         table_text = ' '.join(c.text for row in t.rows for cell in row.cells)
         if 'Terms & Conditions' in table_text:
             smart_payment_term = str(data.get('smart_metering_infra_payment_term', '100% Advance against PO/PI'))
+            has_consumer_scope = any('Consumer Scope' in c.text for row in t.rows for c in row.cells)
             for ri, row in enumerate(t.rows):
                 if ri > 0:
                     for cell in row.cells:
@@ -359,8 +367,29 @@ def generate_proposal(data_json):
                                     rPr.append(w_color)
                                 w_color.set(qn('w:val'), '000000')
 
-                    if len(row.cells) > 1 and 'Prolt Energy Smart Metering' in row.cells[1].text:
-                        set_cell_value(row.cells[-1], smart_payment_term, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                    if len(row.cells) > 1:
+                        cell_label = row.cells[1].text
+                        if 'Fixed Recurring Charges' in cell_label:
+                            set_cell_value(row.cells[1], 'Fixed Recurring Charges (S. No. 3.1 to 3.4)', italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                        elif 'Probus Fees' in cell_label:
+                            set_cell_value(row.cells[1], 'Probus Fees (S. No. 4.1 to 4.3)', italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                        elif 'Prolt Energy Smart Metering' in cell_label:
+                            set_cell_value(row.cells[1], 'Prolt Energy Smart Metering Infra (S. No. 4.4)', italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                            set_cell_value(row.cells[-1], smart_payment_term, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                        elif 'Consumer Scope' in cell_label:
+                            set_cell_value(row.cells[0], '10', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10, color="000000")
+                            set_cell_value(row.cells[1], 'Consumer Scope', align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                            set_cell_value(row.cells[-1], 'Any Additional Cost towards any further technical installation or clearances as instructed by distribution licensee/ UPPTCL/ SLDC/ UPERC for making Open Access feasible shall be borne by the consumer on actuals. Also, all charges related to foundation / any civil work shall be borne by the consumer.', align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+
+            if not has_consumer_scope:
+                import copy
+                last_row = t.rows[-1]
+                new_tr = copy.deepcopy(last_row._tr)
+                last_row._tr.addnext(new_tr)
+                new_row = docx.table._Row(new_tr, t)
+                set_cell_value(new_row.cells[0], '10', align=WD_ALIGN_PARAGRAPH.CENTER, size_pt=10, color="000000")
+                set_cell_value(new_row.cells[1], 'Consumer Scope', align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                set_cell_value(new_row.cells[-1], 'Any Additional Cost towards any further technical installation or clearances as instructed by distribution licensee/ UPPTCL/ SLDC/ UPERC for making Open Access feasible shall be borne by the consumer on actuals. Also, all charges related to foundation / any civil work shall be borne by the consumer.', align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
 
     # Enforce uniform Aptos font across the entire document
     ensure_uniform_font(doc, target_font="Aptos")

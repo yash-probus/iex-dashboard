@@ -278,7 +278,14 @@ export class ProposalService {
               // Ensure all runs in content rows have black color and no red color
               rows[i] = rows[i].replace(/<w:color\b[^>]*w:val="[^"]*"[^>]*\/>/g, '<w:color w:val="000000"/>');
             }
+            if (rows[i].includes('Fixed Recurring Charges')) {
+              rows[i] = rows[i].replace(/Fixed Recurring Charges\s*\([^)]*\)/g, 'Fixed Recurring Charges (S. No. 3.1 to 3.4)');
+            }
+            if (rows[i].includes('Probus Fees')) {
+              rows[i] = rows[i].replace(/Probus Fees\s*\([^)]*\)/g, 'Probus Fees (S. No. 4.1 to 4.3)');
+            }
             if (rows[i].includes('Prolt Energy Smart Metering')) {
+              rows[i] = rows[i].replace(/Prolt Energy Smart Metering Infra\s*\([^)]*\)/g, 'Prolt Energy Smart Metering Infra (S. No. 4.4)');
               rows[i] = setLastCellText(rows[i], paymentTerm, false);
             }
           }

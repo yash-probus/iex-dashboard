@@ -557,24 +557,60 @@ export default function CommercialProposalModal({
         </TableContainer>
 
         <Box sx={{ mt: 3 }}>
-          <Typography variant="subtitle1" fontWeight={700} color="#1E293B" sx={{ mb: 2 }}>Terms & Conditions</Typography>
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Prolt Energy Smart Metering Infra Payment Term</Typography>
-              <TextField 
-                size="small" 
-                select 
-                fullWidth 
-                value={smartMeteringInfraPaymentTerm} 
-                onChange={(e) => setSmartMeteringInfraPaymentTerm(e.target.value)}
-              >
-                <MenuItem value="75% Advance against PO/PI">75% Advance against PO/PI</MenuItem>
-                <MenuItem value="50% Advance against PO/PI">50% Advance against PO/PI</MenuItem>
-                <MenuItem value="100% Advance against PO/PI">100% Advance against PO/PI</MenuItem>
-                <MenuItem value="FOC for minimum 3 years contract period">FOC for minimum 3 years contract period</MenuItem>
-              </TextField>
+          <Typography variant="subtitle1" fontWeight={700} color="#1E293B" sx={{ mb: 1.5 }}>Terms & Conditions</Typography>
+          <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: '#FFFFFF', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
+                  1.7 Prolt Energy Smart Metering Infra Payment Term (S. No. 4.4)
+                </Typography>
+                <TextField 
+                  size="small" 
+                  select 
+                  fullWidth 
+                  value={smartMeteringInfraPaymentTerm} 
+                  onChange={(e) => setSmartMeteringInfraPaymentTerm(e.target.value)}
+                >
+                  <MenuItem value="75% Advance against PO/PI">75% Advance against PO/PI</MenuItem>
+                  <MenuItem value="50% Advance against PO/PI">50% Advance against PO/PI</MenuItem>
+                  <MenuItem value="100% Advance against PO/PI">100% Advance against PO/PI</MenuItem>
+                  <MenuItem value="FOC for minimum 3 years contract period">FOC for minimum 3 years contract period</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
+                  1.5 Fixed Recurring Charges (S. No. 3.1 to 3.4)
+                </Typography>
+                <TextField 
+                  size="small" 
+                  fullWidth 
+                  disabled
+                  value="100% within 7 days of submission of Monthly Invoice."
+                  sx={{ bgcolor: '#F8FAFC' }}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
+                  1.6 Probus Fees (S. No. 4.1 to 4.3)
+                </Typography>
+                <TextField 
+                  size="small" 
+                  fullWidth 
+                  disabled
+                  value="100% within 7 days submission of Monthly Invoice"
+                  sx={{ bgcolor: '#F8FAFC' }}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
+                  10 Consumer Scope
+                </Typography>
+                <Typography variant="caption" color="#1E293B" sx={{ display: 'block', lineHeight: 1.4, bgcolor: '#F8FAFC', p: 1, borderRadius: 1, border: '1px solid #E2E8F0' }}>
+                  Any Additional Cost towards any further technical installation or clearances as instructed by distribution licensee/ UPPTCL/ SLDC/ UPERC for making Open Access feasible shall be borne by the consumer on actuals. Also, all charges related to foundation / any civil work shall be borne by the consumer.
+                </Typography>
+              </Grid>
             </Grid>
-          </Grid>
+          </Paper>
         </Box>
       </DialogContent>
 
