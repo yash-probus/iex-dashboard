@@ -562,6 +562,18 @@ export default function CommercialProposalModal({
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>
                 <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
+                  1.1 Supply of ABT Metering Setup
+                </Typography>
+                <TextField 
+                  size="small" 
+                  fullWidth 
+                  disabled
+                  value="60% Advance against PO/PI, 40% At the time of dispatch"
+                  sx={{ bgcolor: '#F8FAFC' }}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
                   1.7 Prolt Energy Smart Metering Infra Payment Term (S. No. 4.4)
                 </Typography>
                 <TextField 

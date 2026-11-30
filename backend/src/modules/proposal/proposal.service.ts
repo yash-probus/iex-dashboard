@@ -278,6 +278,9 @@ export class ProposalService {
               // Ensure all runs in content rows have black color and no red color
               rows[i] = rows[i].replace(/<w:color\b[^>]*w:val="[^"]*"[^>]*\/>/g, '<w:color w:val="000000"/>');
             }
+            if (rows[i].includes('Supply of ABT Metering Setup')) {
+              rows[i] = rows[i].replace(/40%\s*Advance[^\n<]*[\s\S]*?60%\s*At the time of dispatch/gi, '60% Advance against PO/PI<w:br/>40% At the time of dispatch');
+            }
             if (rows[i].includes('Fixed Recurring Charges')) {
               rows[i] = rows[i].replace(/Fixed Recurring Charges\s*\([^)]*\)/g, 'Fixed Recurring Charges (S. No. 3.1 to 3.4)');
             }

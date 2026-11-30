@@ -369,7 +369,9 @@ def generate_proposal(data_json):
 
                     if len(row.cells) > 1:
                         cell_label = row.cells[1].text
-                        if 'Fixed Recurring Charges' in cell_label:
+                        if 'Supply of ABT Metering Setup' in cell_label:
+                            set_cell_value(row.cells[-1], "60% Advance against PO/PI\n40% At the time of dispatch", italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
+                        elif 'Fixed Recurring Charges' in cell_label:
                             set_cell_value(row.cells[1], 'Fixed Recurring Charges (S. No. 3.1 to 3.4)', italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
                         elif 'Probus Fees' in cell_label:
                             set_cell_value(row.cells[1], 'Probus Fees (S. No. 4.1 to 4.3)', italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, size_pt=10, color="000000")
