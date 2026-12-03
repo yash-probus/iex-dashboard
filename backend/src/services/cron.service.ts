@@ -16,6 +16,30 @@ import config from '../config';
 const prisma = new PrismaClient();
 
 export class CronService {
+  private static runUpMarketSyncWithRetry(market: 'DAM' | 'GDAM' | 'RTM', label: string, maxRetries = 3, attempt = 1) {
+    const scriptPath = path.resolve(__dirname, '../../scripts/up_market_sync.py');
+    const pythonBin = [
+      path.resolve(__dirname, '../../../venv/bin/python3'),
+      path.resolve(__dirname, '../../venv/bin/python3'),
+    ].find(p => require('fs').existsSync(p)) || 'python3';
+
+    exec(`${pythonBin} ${scriptPath} --market ${market}`, { cwd: path.resolve(__dirname, '../..') }, (error, stdout, stderr) => {
+      if (error) {
+        console.error(`[Cron] UP Market Scraper ${label} attempt ${attempt}/${maxRetries} Error: ${error.message}`);
+        if (attempt < maxRetries) {
+          const delayMs = 30000 * attempt;
+          console.log(`[Cron] Retrying UP Market Scraper ${label} in ${delayMs / 1000}s...`);
+          setTimeout(() => CronService.runUpMarketSyncWithRetry(market, label, maxRetries, attempt + 1), delayMs);
+        }
+        return;
+      }
+      if (stderr) {
+        console.error(`[Cron] UP Market Scraper ${label} Stderr: ${stderr}`);
+      }
+      console.log(`[Cron] UP Market Scraper ${label} Output:\n${stdout}`);
+    });
+  }
+
   public static init() {
     if (!config.runScraper) {
       console.log('[CronService] RUN_SCRAPER is false. Skipping cron jobs initialization.');
@@ -180,9 +204,9 @@ export class CronService {
       timezone: 'Asia/Kolkata'
     });
 
-    // Run every day at 7:00 AM for Market Data (DAM, GDAM, RTM) Scrapers
-    cron.schedule('0 7 * * *', async () => {
-      console.log('[Cron] Running daily Market Data scrapers at 7 AM');
+    // Run every day at 7:00 AM, 2:00 PM, and 8:00 PM IST for Market Data (DAM, GDAM) Scrapers (includes catch-up retries)
+    cron.schedule('0 7,14,20 * * *', async () => {
+      console.log('[Cron] Running scheduled Market Data scrapers (DAM & GDAM)');
       try {
         const { ScraperService } = await import('../modules/scraper/scraper.service');
         const { PersistenceService } = await import('../modules/persistence/persistence.service');
@@ -396,48 +420,18 @@ export class CronService {
       timezone: 'Asia/Kolkata'
     });
 
-    // 2. UP Market Python Scraper (DAM) - Runs once a day at 7:00 AM
-    cron.schedule('0 7 * * *', () => {
-      console.log('[Cron] Running daily UP Market Python scraper for DAM');
-      const scriptPath = path.resolve(__dirname, '../../scripts/up_market_sync.py');
-      const pythonBin = [
-        path.resolve(__dirname, '../../../venv/bin/python3'),
-        path.resolve(__dirname, '../../venv/bin/python3'),
-      ].find(p => require('fs').existsSync(p)) || 'python3';
-      
-      exec(`${pythonBin} ${scriptPath} --market DAM`, { cwd: path.resolve(__dirname, '../..') }, (error, stdout, stderr) => {
-        if (error) {
-          console.error(`[Cron] UP Market Scraper DAM Error: ${error.message}`);
-          return;
-        }
-        if (stderr) {
-          console.error(`[Cron] UP Market Scraper DAM Stderr: ${stderr}`);
-        }
-        console.log(`[Cron] UP Market Scraper DAM Output:\n${stdout}`);
-      });
+    // 2. UP Market Python Scraper (DAM) - Runs at 7:00 AM, 2:00 PM, and 8:00 PM IST with retries
+    cron.schedule('0 7,14,20 * * *', () => {
+      console.log('[Cron] Running UP Market Python scraper for DAM');
+      CronService.runUpMarketSyncWithRetry('DAM', 'DAM', 3);
     }, {
       timezone: 'Asia/Kolkata'
     });
 
-    // 2b. UP Market Python Scraper (GDAM) - Runs once a day at 7:15 AM
-    cron.schedule('15 7 * * *', () => {
-      console.log('[Cron] Running daily UP Market Python scraper for GDAM');
-      const scriptPath = path.resolve(__dirname, '../../scripts/up_market_sync.py');
-      const pythonBin = [
-        path.resolve(__dirname, '../../../venv/bin/python3'),
-        path.resolve(__dirname, '../../venv/bin/python3'),
-      ].find(p => require('fs').existsSync(p)) || 'python3';
-      
-      exec(`${pythonBin} ${scriptPath} --market GDAM`, { cwd: path.resolve(__dirname, '../..') }, (error, stdout, stderr) => {
-        if (error) {
-          console.error(`[Cron] UP Market Scraper GDAM Error: ${error.message}`);
-          return;
-        }
-        if (stderr) {
-          console.error(`[Cron] UP Market Scraper GDAM Stderr: ${stderr}`);
-        }
-        console.log(`[Cron] UP Market Scraper GDAM Output:\n${stdout}`);
-      });
+    // 2b. UP Market Python Scraper (GDAM) - Runs at 7:15 AM, 2:15 PM, and 8:15 PM IST with retries
+    cron.schedule('15 7,14,20 * * *', () => {
+      console.log('[Cron] Running UP Market Python scraper for GDAM');
+      CronService.runUpMarketSyncWithRetry('GDAM', 'GDAM', 3);
     }, {
       timezone: 'Asia/Kolkata'
     });

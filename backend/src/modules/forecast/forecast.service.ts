@@ -1128,7 +1128,7 @@ export class ForecastService {
           }
         }
 
-        const [legacyForecastRows, actualRows] = await Promise.all([
+        const [legacyForecastRows, actualRows, exchangeRateRows] = await Promise.all([
           prisma.forecastGdam.findMany({
             select: { date: true },
             distinct: ['date']
@@ -1137,6 +1137,11 @@ export class ForecastService {
             where: { market: 'GDAM', status: 'ACTIVE' },
             select: { deliveryDate: true },
             distinct: ['deliveryDate']
+          }),
+          prisma.exchangeGdamRate.findMany({
+            where: { state: { in: ['UP', 'Uttar Pradesh', 'N2'] } },
+            select: { date: true },
+            distinct: ['date']
           })
         ]);
         const allDates = new Set<string>();
@@ -1160,6 +1165,14 @@ export class ForecastService {
             const dStr = r.deliveryDate instanceof Date 
               ? r.deliveryDate.toISOString().split('T')[0] 
               : new Date(r.deliveryDate).toISOString().split('T')[0];
+            allDates.add(dStr);
+          }
+        });
+        exchangeRateRows.forEach(r => {
+          if (r.date) {
+            const dStr = r.date instanceof Date
+              ? r.date.toISOString().split('T')[0]
+              : new Date(r.date).toISOString().split('T')[0];
             allDates.add(dStr);
           }
         });
