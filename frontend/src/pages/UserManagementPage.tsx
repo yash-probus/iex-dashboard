@@ -29,6 +29,7 @@ const AVAILABLE_MODULES = [
   { id: 'trader-performance', label: 'Trader Performance' },
   { id: 'trader-performance-daily', label: 'Trader Performance Daily' },
   { id: 'upsldc-mea', label: 'UPSLDC OA MEA Monitor' },
+  { id: 'deep-portal', label: 'DEEP Portal Results' },
 ];
 
 export default function UserManagementPage() {

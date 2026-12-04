@@ -10,6 +10,7 @@ import {
   OpenInNew as OpenInNewIcon,
   PriceCheck as PriceCheckIcon,
   ElectricBolt as BoltIcon,
+  Gavel as GavelIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -134,6 +135,14 @@ const MODULES = [
     path: '/upsldc-mea',
     icon: <BoltIcon sx={{ fontSize: 24 }} />,
     color: '#0284C7'
+  },
+  {
+    key: 'deep-portal',
+    title: 'DEEP Portal Results',
+    description: 'Reverse auction results, requisition summaries, L1/L2 bid rankings, and exports from the MSTC DEEP portal.',
+    path: '/deep-portal',
+    icon: <GavelIcon sx={{ fontSize: 24 }} />,
+    color: '#1D63ED'
   }
 ];
 

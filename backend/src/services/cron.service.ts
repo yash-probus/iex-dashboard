@@ -10,6 +10,7 @@ import { checkAndSendDailyChargeAlerts } from './email-alert.service';
 import { ApiLogService } from '../modules/api-log/api-log.service';
 import { NppAdjustmentService } from '../modules/dataset/npp-adjustment.service';
 import { UpsldcMeaService } from '../modules/upsldc-mea/upsldc-mea.service';
+import { DeepPortalService } from '../modules/deep-portal/deep-portal.service';
 
 import config from '../config';
 
@@ -77,6 +78,18 @@ export class CronService {
         await UpsldcMeaService.runScraper('CRON');
       } catch (error) {
         console.error('[Cron] Error running scheduled UPSLDC OA MEA scraper:', error);
+      }
+    }, {
+      timezone: "Asia/Kolkata"
+    });
+
+    // Sync MSTC DEEP Portal reverse auction results once every day at 8:00 PM IST
+    cron.schedule('0 20 * * *', async () => {
+      console.log('[Cron] Running daily DEEP Portal results sync (8:00 PM IST)...');
+      try {
+        await DeepPortalService.runSync('recent');
+      } catch (error) {
+        console.error('[Cron] Error syncing DEEP Portal results:', error);
       }
     }, {
       timezone: "Asia/Kolkata"

@@ -16,6 +16,23 @@ export default function GlobalSubHeader() {
     return null;
   }
 
+  if (location.pathname.startsWith('/deep-portal')) {
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', mx: 2 }}>
+        <Breadcrumbs separator={<NavigateNext fontSize="small" />} aria-label="breadcrumb">
+          <MuiLink component={Link} to="/" underline="hover" color="inherit">
+            Home
+          </MuiLink>
+          <Typography color="inherit">Trading</Typography>
+          <Typography color="inherit">DEEP Portal Results</Typography>
+          <Typography color="text.primary" fontWeight={600}>
+            RA Results
+          </Typography>
+        </Breadcrumbs>
+      </Box>
+    );
+  }
+
   let activeItems: any[] = [];
   let activeModuleTitle = '';
 

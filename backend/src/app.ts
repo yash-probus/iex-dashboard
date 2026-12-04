@@ -70,6 +70,7 @@ import traderPerformanceDailyRoutes from './modules/trader-performance-daily/tra
 import upMarketRoutes from './modules/up-market/up-market.routes';
 import landingPriceCalcRoutes from './modules/landing-price-calc/landing-price-calc.routes';
 import upsldcMeaRoutes from './modules/upsldc-mea/upsldc-mea.routes';
+import deepPortalRoutes from './modules/deep-portal/deep-portal.routes';
 
 // Initialize scheduled background jobs
 CronService.init();
@@ -101,6 +102,7 @@ app.use('/api/trader-performance-daily', traderPerformanceDailyRoutes);
 app.use('/api/up-market', upMarketRoutes);
 app.use('/api/landing-price-calc', landingPriceCalcRoutes);
 app.use('/api/upsldc-mea', upsldcMeaRoutes);
+app.use('/api/deep-portal', deepPortalRoutes);
 
 
 app.get('/health', (req: Request, res: Response) => {
