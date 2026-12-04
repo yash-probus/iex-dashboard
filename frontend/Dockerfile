@@ -12,7 +12,8 @@ RUN npm ci --legacy-peer-deps
 # Copy source code
 COPY . .
 
-# Build the Vite app (uses esbuild directly, 10x faster and memory-efficient)
+# Build the Vite app (increase Node heap size to prevent OOM during large chunk bundling)
+ENV NODE_OPTIONS="--max-old-space-size=4096"
 RUN npx vite build --mode production
 
 # Serve stage
