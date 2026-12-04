@@ -191,7 +191,8 @@ export class DeepPortalService {
   }
 
   /**
-   * Remove any cached event/catalog entry older than 20 days
+   * Remove any persisted auction result data older than 20 days.
+   * Note: store.catalog retains ALL listed events from MSTC so none are left out of the dropdown.
    */
   private static pruneOldData(store: PersistedDeepStore): boolean {
     const cutoffMs = Date.now() - RETENTION_MS;
@@ -204,17 +205,6 @@ export class DeepPortalService {
         delete store.results[aucId];
         changed = true;
       }
-    }
-
-    const beforeLen = store.catalog.length;
-    store.catalog = store.catalog.filter((item) => {
-      const res = store.results[item.aucId];
-      if (!res) return false;
-      const dateIso = res.auctionDate || this.parsePeriodDate(res.periodRaw);
-      return this.isWithinRetentionWindow(dateIso, cutoffMs);
-    });
-    if (store.catalog.length !== beforeLen) {
-      changed = true;
     }
 
     return changed;
@@ -319,7 +309,8 @@ export class DeepPortalService {
   }
 
   /**
-   * Scan MSTC Short & Medium term lists from newest downward and retain ONLY last 20 days of events
+   * Fetch the complete list of Short + Medium term events (leaving none out)
+   * and sync detailed results ONLY for the last 20 days.
    */
   private static async syncLast20Days(reportProgress = false): Promise<DeepEventListItem[]> {
     const store = this.ensureStore();
@@ -330,7 +321,7 @@ export class DeepPortalService {
       this.fetchEventListByType('medium'),
     ]);
 
-    const recentCatalog: DeepEventListItem[] = [];
+    const fullCatalog: DeepEventListItem[] = [...shortList, ...mediumList];
     const recentResults: Record<string, DeepAuctionResult> = {};
 
     const scanList = async (list: DeepEventListItem[]) => {
@@ -340,7 +331,7 @@ export class DeepPortalService {
       for (let i = 0; i < list.length; i += BATCH_SIZE) {
         const batch = list.slice(i, i + BATCH_SIZE);
         const batchResults = await Promise.allSettled(
-          batch.map((item) => this.fetchAndCacheAuctionResult(item.aucId, item.eventType, item.eventRef))
+          batch.map((item) => this.fetchAuctionLive(item.aucId, item.eventType, item.eventRef))
         );
 
         for (let j = 0; j < batch.length; j++) {
@@ -354,24 +345,17 @@ export class DeepPortalService {
           if (this.isWithinRetentionWindow(dateIso, cutoffMs)) {
             consecutiveOld = 0;
             recentResults[item.aucId] = parsed;
-            recentCatalog.push({
-              ...item,
-              isCached: true,
-              periodFormatted: parsed.periodFormatted,
-              requisitionsCount: parsed.summary.requisitionsCount,
-              lowestL1: parsed.summary.lowestL1,
-            });
           } else {
             consecutiveOld += 1;
           }
         }
 
         if (reportProgress) {
-          this.syncStatus.completed = recentCatalog.length;
+          this.syncStatus.completed = Object.keys(recentResults).length;
           this.syncStatus.cachedCount = Object.keys(recentResults).length;
         }
 
-        // Stop scanning older entries once we pass 3 consecutive events older than 20 days
+        // Stop caching older details once we pass 3 consecutive events older than 20 days
         if (consecutiveOld >= 3) {
           break;
         }
@@ -381,21 +365,16 @@ export class DeepPortalService {
     await scanList(shortList);
     await scanList(mediumList);
 
-    // Sort newest auction date first
-    recentCatalog.sort((a, b) => {
-      const da = recentResults[a.aucId]?.auctionDate || '';
-      const db = recentResults[b.aucId]?.auctionDate || '';
-      return db.localeCompare(da);
-    });
-
-    store.catalog = recentCatalog;
+    if (fullCatalog.length > 0) {
+      store.catalog = fullCatalog;
+    }
     store.results = recentResults;
     store.catalogUpdatedAt = new Date().toISOString();
     this.pruneOldData(store);
     this.saveStore();
 
     console.log(
-      `[DeepPortalService] Synced last ${RETENTION_DAYS} days: kept ${store.catalog.length} events (${Object.keys(store.results).length} cached)`
+      `[DeepPortalService] Refreshed full catalog (${store.catalog.length} listed events: ${shortList.length} short + ${mediumList.length} medium); retained ${Object.keys(store.results).length} detailed results within last ${RETENTION_DAYS} days`
     );
 
     return store.catalog;
@@ -622,9 +601,9 @@ export class DeepPortalService {
   }
 
   /**
-   * Fetch and cache a single auction result from MSTC
+   * Fetch a single auction result live from MSTC without mutating persisted cache
    */
-  public static async fetchAndCacheAuctionResult(
+  public static async fetchAuctionLive(
     aucId: string,
     eventType?: DeepEventType,
     fallbackEventRef = ''
@@ -648,10 +627,7 @@ export class DeepPortalService {
         });
 
         const response = await httpClient.post(DEEP_RESULT_URL, params.toString());
-        const parsed = this.parseAuctionHtml(response.data, aucId, resolvedType, resolvedRef);
-
-        store.results[aucId] = parsed;
-        return parsed;
+        return this.parseAuctionHtml(response.data, aucId, resolvedType, resolvedRef);
       } finally {
         this.inFlightFetches.delete(aucId);
       }
@@ -659,6 +635,23 @@ export class DeepPortalService {
 
     this.inFlightFetches.set(aucId, promise);
     return promise;
+  }
+
+  /**
+   * Fetch a single auction result and persist in cache only if within 20-day retention window
+   */
+  public static async fetchAndCacheAuctionResult(
+    aucId: string,
+    eventType?: DeepEventType,
+    fallbackEventRef = ''
+  ): Promise<DeepAuctionResult> {
+    const parsed = await this.fetchAuctionLive(aucId, eventType, fallbackEventRef);
+    const store = this.ensureStore();
+    const dateIso = parsed.auctionDate || this.parsePeriodDate(parsed.periodRaw);
+    if (this.isWithinRetentionWindow(dateIso)) {
+      store.results[aucId] = parsed;
+    }
+    return parsed;
   }
 
   /**
@@ -684,7 +677,10 @@ export class DeepPortalService {
     }
 
     const result = await this.fetchAndCacheAuctionResult(aucId, options?.eventType);
-    this.saveStore();
+    const dateIso = result.auctionDate || this.parsePeriodDate(result.periodRaw);
+    if (this.isWithinRetentionWindow(dateIso)) {
+      this.saveStore();
+    }
     return result;
   }
 

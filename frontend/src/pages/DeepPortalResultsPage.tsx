@@ -255,7 +255,7 @@ export default function DeepPortalResultsPage() {
               MSTC DEEP portal
               <OpenInNewIcon sx={{ fontSize: 13 }} />
             </Box>
-            . Updated daily (last 20 days).
+            . Updated daily.
           </Typography>
         </Box>
 
@@ -823,7 +823,7 @@ export default function DeepPortalResultsPage() {
           <Box sx={{ py: 8, textAlign: 'center' }}>
             <Typography variant="body2" color="text.secondary">
               {filteredEvents.length === 0
-                ? 'No auction events found in the last 20 days for the selected filter.'
+                ? 'No auction events found for the selected filter.'
                 : 'Select an event from the dropdown above to inspect reverse auction results.'}
             </Typography>
           </Box>
