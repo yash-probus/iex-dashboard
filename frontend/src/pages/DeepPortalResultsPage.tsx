@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -18,8 +18,6 @@ import {
   CircularProgress,
   Alert,
   alpha,
-  ToggleButton,
-  ToggleButtonGroup,
   LinearProgress,
 } from '@mui/material';
 import {
@@ -58,7 +56,6 @@ const formatLowestL1 = (val: number | null | undefined): string => {
 export default function DeepPortalResultsPage() {
   const [events, setEvents] = useState<DeepEventListItem[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<DeepEventListItem | null>(null);
-  const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'short' | 'medium'>('all');
   const [auctionResult, setAuctionResult] = useState<DeepAuctionResult | null>(null);
   const [syncStatus, setSyncStatus] = useState<DeepSyncStatus | null>(null);
 
@@ -66,11 +63,6 @@ export default function DeepPortalResultsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [exportingType, setExportingType] = useState<'csv' | 'excel' | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const filteredEvents = useMemo(() => {
-    if (eventTypeFilter === 'all') return events;
-    return events.filter((e) => e.eventType === eventTypeFilter);
-  }, [events, eventTypeFilter]);
 
   const loadCatalog = useCallback(async (forceRefresh = false) => {
     try {
@@ -143,26 +135,6 @@ export default function DeepPortalResultsPage() {
     }, 2000);
     return () => clearInterval(timer);
   }, [syncStatus?.isRunning, loadCatalog]);
-
-  const handleEventTypeChange = (
-    _e: React.MouseEvent<HTMLElement>,
-    nextFilter: 'all' | 'short' | 'medium' | null
-  ) => {
-    if (!nextFilter) return;
-    setEventTypeFilter(nextFilter);
-    const nextList =
-      nextFilter === 'all' ? events : events.filter((ev) => ev.eventType === nextFilter);
-    if (nextList.length === 0) {
-      setSelectedEvent(null);
-      setAuctionResult(null);
-      return;
-    }
-    if (selectedEvent && nextFilter !== 'all' && selectedEvent.eventType !== nextFilter) {
-      setSelectedEvent(nextList[0]);
-    } else if (!selectedEvent) {
-      setSelectedEvent(nextList[0]);
-    }
-  };
 
   const handleSyncRecent = async () => {
     try {
@@ -259,7 +231,7 @@ export default function DeepPortalResultsPage() {
           </Typography>
         </Box>
 
-        {/* Right Controls: Event Type Filter + Event Selector + Sync + Export All */}
+        {/* Right Controls: Event Selector + Sync + Export All */}
         <Box
           sx={{
             display: 'flex',
@@ -269,52 +241,16 @@ export default function DeepPortalResultsPage() {
             width: { xs: '100%', lg: 'auto' },
           }}
         >
-          <Box>
-            <Typography
-              variant="caption"
-              sx={{ color: '#64748B', fontWeight: 600, display: 'block', mb: 0.5 }}
-            >
-              Event Type
-            </Typography>
-            <ToggleButtonGroup
-              value={eventTypeFilter}
-              exclusive
-              onChange={handleEventTypeChange}
-              size="small"
-              sx={{
-                bgcolor: '#FFFFFF',
-                height: 40,
-                '& .MuiToggleButton-root': {
-                  textTransform: 'none',
-                  px: 1.5,
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: '#475569',
-                  borderColor: '#CBD5E1',
-                  '&.Mui-selected': {
-                    bgcolor: '#EFF6FF',
-                    color: '#1D63ED',
-                    borderColor: '#93C5FD',
-                  },
-                },
-              }}
-            >
-              <ToggleButton value="all">All</ToggleButton>
-              <ToggleButton value="short">Short</ToggleButton>
-              <ToggleButton value="medium">Medium</ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
-
           <Box sx={{ minWidth: { xs: '100%', sm: 340, md: 390 }, flexGrow: { xs: 1, sm: 0 } }}>
             <Typography
               variant="caption"
               sx={{ color: '#64748B', fontWeight: 600, display: 'block', mb: 0.5 }}
             >
-              Event ({filteredEvents.length})
+              Event ({events.length})
             </Typography>
             <Autocomplete<DeepEventListItem, false, true, false>
               size="small"
-              options={filteredEvents}
+              options={events}
               value={selectedEvent ?? undefined}
               loading={catalogLoading}
               disableClearable
@@ -328,28 +264,11 @@ export default function DeepPortalResultsPage() {
                   component="li"
                   {...props}
                   key={option.aucId}
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 1,
-                    py: 1,
-                  }}
+                  sx={{ py: 1 }}
                 >
                   <Typography variant="body2" sx={{ fontWeight: 500, color: '#0F172A' }}>
                     {option.eventRef}
                   </Typography>
-                  <Chip
-                    label={option.eventType === 'medium' ? 'Medium' : 'Short'}
-                    size="small"
-                    sx={{
-                      height: 20,
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      bgcolor: option.eventType === 'medium' ? '#FEF3C7' : '#EFF6FF',
-                      color: option.eventType === 'medium' ? '#B45309' : '#1D63ED',
-                    }}
-                  />
                 </Box>
               )}
               renderInput={(params) => (
@@ -514,29 +433,6 @@ export default function DeepPortalResultsPage() {
             <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#0F172A' }}>
               {auctionResult?.eventRef || selectedEvent?.eventRef || 'Select an Auction Event'}
             </Typography>
-            {(auctionResult?.eventType || selectedEvent?.eventType) && (
-              <Chip
-                label={
-                  (auctionResult?.eventType || selectedEvent?.eventType) === 'medium'
-                    ? 'Medium Term'
-                    : 'Short Term'
-                }
-                size="small"
-                sx={{
-                  height: 22,
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  bgcolor:
-                    (auctionResult?.eventType || selectedEvent?.eventType) === 'medium'
-                      ? '#FEF3C7'
-                      : '#EFF6FF',
-                  color:
-                    (auctionResult?.eventType || selectedEvent?.eventType) === 'medium'
-                      ? '#B45309'
-                      : '#1D63ED',
-                }}
-              />
-            )}
           </Box>
 
           <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 500 }}>
@@ -822,8 +718,8 @@ export default function DeepPortalResultsPage() {
         ) : (
           <Box sx={{ py: 8, textAlign: 'center' }}>
             <Typography variant="body2" color="text.secondary">
-              {filteredEvents.length === 0
-                ? 'No auction events found for the selected filter.'
+              {events.length === 0
+                ? 'No short-term auction events found.'
                 : 'Select an event from the dropdown above to inspect reverse auction results.'}
             </Typography>
           </Box>

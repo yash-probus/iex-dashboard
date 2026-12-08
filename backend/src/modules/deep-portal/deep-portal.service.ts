@@ -191,17 +191,23 @@ export class DeepPortalService {
   }
 
   /**
-   * Remove any persisted auction result data older than 20 days.
-   * Note: store.catalog retains ALL listed events from MSTC so none are left out of the dropdown.
+   * Remove any persisted auction result data older than 20 days, and strip any legacy medium-term entries.
+   * Note: store.catalog retains ALL listed short-term events from MSTC.
    */
   private static pruneOldData(store: PersistedDeepStore): boolean {
     const cutoffMs = Date.now() - RETENTION_MS;
     let changed = false;
 
+    const beforeCatalogLen = store.catalog.length;
+    store.catalog = store.catalog.filter((item) => item.eventType === 'short');
+    if (store.catalog.length !== beforeCatalogLen) {
+      changed = true;
+    }
+
     for (const aucId of Object.keys(store.results)) {
       const res = store.results[aucId];
       const dateIso = res.auctionDate || this.parsePeriodDate(res.periodRaw);
-      if (!this.isWithinRetentionWindow(dateIso, cutoffMs)) {
+      if (res.eventType !== 'short' || !this.isWithinRetentionWindow(dateIso, cutoffMs)) {
         delete store.results[aucId];
         changed = true;
       }
@@ -309,19 +315,16 @@ export class DeepPortalService {
   }
 
   /**
-   * Fetch the complete list of Short + Medium term events (leaving none out)
+   * Fetch the complete list of Short Term events (no Medium Term fetched)
    * and sync detailed results ONLY for the last 20 days.
    */
   private static async syncLast20Days(reportProgress = false): Promise<DeepEventListItem[]> {
     const store = this.ensureStore();
     const cutoffMs = Date.now() - RETENTION_MS;
 
-    const [shortList, mediumList] = await Promise.all([
-      this.fetchEventListByType('short'),
-      this.fetchEventListByType('medium'),
-    ]);
+    const shortList = await this.fetchEventListByType('short');
 
-    const fullCatalog: DeepEventListItem[] = [...shortList, ...mediumList];
+    const fullCatalog: DeepEventListItem[] = [...shortList];
     const recentResults: Record<string, DeepAuctionResult> = {};
 
     const scanList = async (list: DeepEventListItem[]) => {
@@ -331,7 +334,7 @@ export class DeepPortalService {
       for (let i = 0; i < list.length; i += BATCH_SIZE) {
         const batch = list.slice(i, i + BATCH_SIZE);
         const batchResults = await Promise.allSettled(
-          batch.map((item) => this.fetchAuctionLive(item.aucId, item.eventType, item.eventRef))
+          batch.map((item) => this.fetchAuctionLive(item.aucId, 'short', item.eventRef))
         );
 
         for (let j = 0; j < batch.length; j++) {
@@ -363,7 +366,6 @@ export class DeepPortalService {
     };
 
     await scanList(shortList);
-    await scanList(mediumList);
 
     if (fullCatalog.length > 0) {
       store.catalog = fullCatalog;
@@ -374,14 +376,14 @@ export class DeepPortalService {
     this.saveStore();
 
     console.log(
-      `[DeepPortalService] Refreshed full catalog (${store.catalog.length} listed events: ${shortList.length} short + ${mediumList.length} medium); retained ${Object.keys(store.results).length} detailed results within last ${RETENTION_DAYS} days`
+      `[DeepPortalService] Refreshed Short Term catalog (${store.catalog.length} listed events); retained ${Object.keys(store.results).length} detailed results within last ${RETENTION_DAYS} days`
     );
 
     return store.catalog;
   }
 
   /**
-   * Retrieve the last 20 days of Short + Medium term events (refreshing daily or on demand)
+   * Retrieve all Short Term events (refreshing daily or on demand)
    */
   public static async getEventCatalog(forceRefresh = false): Promise<{
     events: DeepEventListItem[];
@@ -613,8 +615,7 @@ export class DeepPortalService {
 
     const store = this.ensureStore();
     const catalogMatch = store.catalog.find(c => c.aucId === aucId);
-    const resolvedType: DeepEventType =
-      eventType || catalogMatch?.eventType || (fallbackEventRef.includes('/Medium/') ? 'medium' : 'short');
+    const resolvedType: DeepEventType = 'short';
     const resolvedRef = fallbackEventRef || catalogMatch?.eventRef || '';
 
     const promise = (async () => {
