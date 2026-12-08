@@ -76,13 +76,8 @@ export default function DeepPortalResultsPage() {
         if (prev && data.events.some((e) => e.aucId === prev.aucId)) {
           return data.events.find((e) => e.aucId === prev.aucId) || prev;
         }
-        // Prefer recent active auction or first event in list
-        const preferred =
-          data.events.find((e) => e.eventRef.includes('JAWAHARLAL NEHRU PORT TRUST')) ||
-          data.events.find((e) => e.lowestL1 !== null && e.lowestL1 !== undefined) ||
-          data.events[0] ||
-          null;
-        return preferred;
+        // Always default to the most recent event (first in catalog)
+        return data.events[0] || null;
       });
     } catch (err: any) {
       console.error('[DeepPortalResultsPage] Failed to load catalog:', err);
@@ -248,12 +243,12 @@ export default function DeepPortalResultsPage() {
             >
               Event ({events.length})
             </Typography>
-            <Autocomplete<DeepEventListItem, false, true, false>
+            <Autocomplete<DeepEventListItem, false, false, false>
               size="small"
               options={events}
-              value={selectedEvent ?? undefined}
+              value={selectedEvent}
               loading={catalogLoading}
-              disableClearable
+              clearIcon={null}
               isOptionEqualToValue={(option, value) => option.aucId === value.aucId}
               getOptionLabel={(option) => option.eventRef || ''}
               onChange={(_e, newVal) => {
