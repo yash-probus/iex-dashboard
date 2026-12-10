@@ -217,19 +217,19 @@ export default function CommercialProposalModal({
   // Auto-update defaults based on parameters
   useEffect(() => {
     if (!open) return;
-    
+
     let defaultSupply = 450000;
     let defaultService = 350000;
     let defaultLiaison = 300000;
     let defaultSmart = 125000;
-    
+
     // For now assuming State is always UP based on context
     defaultLiaison = 395000;
     defaultSmart = 170000;
-    
+
     const v = connectivity.toUpperCase();
     const d = discomName.toUpperCase();
-    
+
     if (v.includes('33') && (v.includes('KV') || v.includes('K V'))) {
       if (d.includes('NPCL')) {
         defaultSupply = 845000;
@@ -242,7 +242,7 @@ export default function CommercialProposalModal({
       defaultSupply = 565000;
       defaultService = 338000;
     }
-    
+
     setAbtSupplyCost(String(defaultSupply));
     setAbtServiceCost(String(defaultService));
     setUtilityLiaisoningCost(String(defaultLiaison));
@@ -564,9 +564,9 @@ export default function CommercialProposalModal({
                 <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
                   1.1 Supply of ABT Metering Setup
                 </Typography>
-                <TextField 
-                  size="small" 
-                  fullWidth 
+                <TextField
+                  size="small"
+                  fullWidth
                   disabled
                   value="60% Advance against PO/PI, 40% At the time of dispatch"
                   sx={{ bgcolor: '#F8FAFC' }}
@@ -576,11 +576,11 @@ export default function CommercialProposalModal({
                 <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
                   1.7 Prolt Energy Smart Metering Infra Payment Term (S. No. 4.4)
                 </Typography>
-                <TextField 
-                  size="small" 
-                  select 
-                  fullWidth 
-                  value={smartMeteringInfraPaymentTerm} 
+                <TextField
+                  size="small"
+                  select
+                  fullWidth
+                  value={smartMeteringInfraPaymentTerm}
                   onChange={(e) => setSmartMeteringInfraPaymentTerm(e.target.value)}
                 >
                   <MenuItem value="75% Advance against PO/PI">75% Advance against PO/PI</MenuItem>
@@ -593,9 +593,9 @@ export default function CommercialProposalModal({
                 <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
                   1.5 Fixed Recurring Charges (S. No. 3.1 to 3.4)
                 </Typography>
-                <TextField 
-                  size="small" 
-                  fullWidth 
+                <TextField
+                  size="small"
+                  fullWidth
                   disabled
                   value="100% within 7 days of submission of Monthly Invoice."
                   sx={{ bgcolor: '#F8FAFC' }}
@@ -605,9 +605,9 @@ export default function CommercialProposalModal({
                 <Typography variant="caption" fontWeight={600} color="#1E293B" sx={{ mb: 0.5, display: 'block' }}>
                   1.6 Probus Fees (S. No. 4.1 to 4.3)
                 </Typography>
-                <TextField 
-                  size="small" 
-                  fullWidth 
+                <TextField
+                  size="small"
+                  fullWidth
                   disabled
                   value="100% within 7 days submission of Monthly Invoice"
                   sx={{ bgcolor: '#F8FAFC' }}
