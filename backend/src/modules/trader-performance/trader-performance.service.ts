@@ -1170,7 +1170,7 @@ export class TraderPerformanceService {
         let remainingEnergy = 0;
         
         if (shiftInsights) {
-          const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+          const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
           remainingEnergy = todSummary ? todSummary.newEnergy : 0;
         } else {
           const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -1282,7 +1282,7 @@ export class TraderPerformanceService {
       }
     }
     const cacheVersion = version !== undefined ? version : 'live';
-    const cacheKey = `market-decision-v2-${id}-${month}-${version || 'latest'}:m:${targetMonthStr || 'default'}`;
+    const cacheKey = `market-decision-v2-${id}-${month}-${version || 'latest'}:m:${targetMonthStr || 'default'}:shifted:${useShiftedProfile}`;
     const cached = await getCache(cacheKey);
     if (cached && false) {
       return cached;
@@ -2119,7 +2119,7 @@ export class TraderPerformanceService {
       let slabConsumption = 0;
       
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
       } else {
         const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -2161,7 +2161,7 @@ export class TraderPerformanceService {
       let slabConsumption = 0;
       
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
         
         if (slabConsumption <= 0) return;
@@ -2413,7 +2413,7 @@ export class TraderPerformanceService {
 
       let slabConsumption = 0;
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
       } else {
         const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -3044,11 +3044,18 @@ export class TraderPerformanceService {
     const shiftableSlots = slotsData.map((s: any, index: number) => {
       const costPerKwh = s.shouldBuyFromMarket ? s.bestMarketLanding : s.discomLanding;
       const originalMarketEnergy = s.marketEnergy || 0;
+      const originalConsumedMarketEnergy = s.consumedMarketEnergy || 0;
       const originalDiscomEnergy = s.discomEnergy || 0;
       // Use consumedMarketEnergy (consumer bus) instead of marketEnergy (regional bus)
       // to correctly represent the actual demand in this slot without inflating units
-      const currentEnergy = (s.consumedMarketEnergy || 0) + originalDiscomEnergy;
-      const headroom = Math.max(0, maxEnergyPerSlot - currentEnergy);
+      const currentEnergy = originalConsumedMarketEnergy + originalDiscomEnergy;
+      const slotLossMult = (1 - (s.istsLoss || 0) / 100) * (1 - (s.stuLoss || 0) / 100) * (1 - (s.wheelingLoss || 0) / 100);
+      const safeSlotLossMult = slotLossMult > 0.5 ? slotLossMult : 0.90;
+      const lossMultiplier = originalMarketEnergy > 0
+        ? (originalConsumedMarketEnergy / originalMarketEnergy)
+        : safeSlotLossMult;
+      const regionalHeadroom = Math.max(0, maxEnergyPerSlot - originalMarketEnergy);
+      const headroom = regionalHeadroom * lossMultiplier;
       originalTotalCost += (currentEnergy * costPerKwh);
 
       return {
@@ -3058,9 +3065,12 @@ export class TraderPerformanceService {
         originalEnergy: currentEnergy,
         currentMarketEnergy: originalMarketEnergy,
         originalMarketEnergy,
+        currentConsumedMarketEnergy: originalConsumedMarketEnergy,
+        originalConsumedMarketEnergy,
         currentDiscomEnergy: originalDiscomEnergy,
         shouldBuyFromMarket: s.shouldBuyFromMarket,
         headroom,
+        lossMultiplier,
         date: s.date,
         timeblock: s.timeblock,
         tod: s.tod
@@ -3107,14 +3117,16 @@ export class TraderPerformanceService {
       } else {
         const remainingToRemove = amountToShift - expSlot.currentDiscomEnergy;
         expSlot.currentDiscomEnergy = 0;
-        expSlot.currentMarketEnergy -= remainingToRemove;
+        expSlot.currentConsumedMarketEnergy = Math.max(0, expSlot.currentConsumedMarketEnergy - remainingToRemove);
+        expSlot.currentMarketEnergy = Math.max(0, expSlot.currentMarketEnergy - (remainingToRemove / expSlot.lossMultiplier));
       }
 
       cheapSlot.headroom -= amountToShift;
       cheapSlot.currentEnergy += amountToShift;
       // Add energy to the cheap slot using its cheapest available source (determined by shouldBuyFromMarket)
       if (cheapSlot.shouldBuyFromMarket) {
-        cheapSlot.currentMarketEnergy += amountToShift;
+        cheapSlot.currentConsumedMarketEnergy += amountToShift;
+        cheapSlot.currentMarketEnergy += (amountToShift / cheapSlot.lossMultiplier);
       } else {
         cheapSlot.currentDiscomEnergy += amountToShift;
       }
@@ -3166,6 +3178,7 @@ export class TraderPerformanceService {
           marketSource: originalSlot.marketSource,
           shouldBuyFromMarket: s.shouldBuyFromMarket,
           marketEnergy: s.currentMarketEnergy,
+          consumedMarketEnergy: s.currentConsumedMarketEnergy,
           discomEnergy: s.currentDiscomEnergy,
           damMcp: originalSlot.damMcp,
           rtmMcp: originalSlot.rtmMcp,

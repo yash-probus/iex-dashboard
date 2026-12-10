@@ -1112,7 +1112,7 @@ export class SavingsCalculatorNewService {
         let remainingEnergy = 0;
         
         if (shiftInsights) {
-          const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+          const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
           remainingEnergy = todSummary ? todSummary.newEnergy : 0;
         } else {
           const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -1213,7 +1213,7 @@ export class SavingsCalculatorNewService {
       return this.calculateMarketDecisionAllMonths(id, version, useShiftedProfile, shiftInsights);
     }
     const cacheVersion = version !== undefined ? version : 'live';
-    const cacheKey = `market:${id}:v:${cacheVersion}:m:${targetMonthStr || 'default'}`;
+    const cacheKey = `market:${id}:v:${cacheVersion}:m:${targetMonthStr || 'default'}:shifted:${useShiftedProfile}`;
     const cached = await getCache(cacheKey);
     if (cached && false) {
       return cached;
@@ -1981,7 +1981,7 @@ export class SavingsCalculatorNewService {
       let slabConsumption = 0;
       
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
       } else {
         const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -2023,7 +2023,7 @@ export class SavingsCalculatorNewService {
       let slabConsumption = 0;
       
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
         
         if (slabConsumption <= 0) return;
@@ -2202,7 +2202,7 @@ export class SavingsCalculatorNewService {
 
       let slabConsumption = 0;
       if (shiftInsights) {
-        const todSummary = shiftInsights.todShiftSummary.find((t: any) => t.tod === groupKey);
+        const todSummary = shiftInsights.todShiftSummary.find((t: any) => String(t.tod).toUpperCase() === groupKey);
         slabConsumption = todSummary ? todSummary.newEnergy : 0;
       } else {
         const matchedKey = Object.keys(monthConsumptions).find(k => {
@@ -2520,9 +2520,11 @@ export class SavingsCalculatorNewService {
       const originalDiscomEnergy = s.discomEnergy || 0;
       const currentEnergy = originalConsumedMarketEnergy + originalDiscomEnergy;
       
+      const slotLossMult = (1 - (s.istsLoss || 0) / 100) * (1 - (s.stuLoss || 0) / 100) * (1 - (s.wheelingLoss || 0) / 100);
+      const safeSlotLossMult = slotLossMult > 0.5 ? slotLossMult : 0.90;
       const lossMultiplier = originalMarketEnergy > 0 
         ? (originalConsumedMarketEnergy / originalMarketEnergy) 
-        : 0.90; // Default fallback if no market energy bought
+        : safeSlotLossMult;
         
       const regionalHeadroom = Math.max(0, maxEnergyPerSlot - originalMarketEnergy);
       const headroom = regionalHeadroom * lossMultiplier;
@@ -2587,8 +2589,8 @@ export class SavingsCalculatorNewService {
       } else {
         const remainingToRemove = amountToShift - expSlot.currentDiscomEnergy;
         expSlot.currentDiscomEnergy = 0;
-        expSlot.currentConsumedMarketEnergy -= remainingToRemove;
-        expSlot.currentMarketEnergy -= (remainingToRemove / expSlot.lossMultiplier);
+        expSlot.currentConsumedMarketEnergy = Math.max(0, expSlot.currentConsumedMarketEnergy - remainingToRemove);
+        expSlot.currentMarketEnergy = Math.max(0, expSlot.currentMarketEnergy - (remainingToRemove / expSlot.lossMultiplier));
       }
 
       cheapSlot.headroom -= amountToShift;
@@ -2648,6 +2650,7 @@ export class SavingsCalculatorNewService {
           marketSource: originalSlot.marketSource,
           shouldBuyFromMarket: s.shouldBuyFromMarket,
           marketEnergy: s.currentMarketEnergy,
+          consumedMarketEnergy: s.currentConsumedMarketEnergy,
           discomEnergy: s.currentDiscomEnergy,
           damMcp: originalSlot.damMcp,
           rtmMcp: originalSlot.rtmMcp,

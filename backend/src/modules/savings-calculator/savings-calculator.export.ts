@@ -911,8 +911,12 @@ export class SavingsCalculatorExportService {
       const rowData: any[] = [`Cleared Units@Consumer bus ${tod}`];
       allResults.forEach((r, idx) => {
         const mMapping = monthRowMap[r.monthStr];
-        const formula = `IFERROR(VLOOKUP("${tod}", '${mMapping.sheetName}'!$A$${mMapping.breakdownTableStart}:$L$${mMapping.breakdownTableEnd}, 8, FALSE), 0)`;
-        rowData.push({ formula });
+        if (mMapping.breakdownTableEnd >= mMapping.breakdownTableStart) {
+          const formula = `IFERROR(VLOOKUP("${tod}", '${mMapping.sheetName}'!$A$${mMapping.breakdownTableStart}:$L$${mMapping.breakdownTableEnd}, 8, FALSE), 0)`;
+          rowData.push({ formula });
+        } else {
+          rowData.push(0);
+        }
       });
       const addedRow = sheet.addRow(rowData);
       for (let i = 2; i <= numMonths + 1; i++) addedRow.getCell(i).numFmt = '#,##,##0';
@@ -921,11 +925,15 @@ export class SavingsCalculatorExportService {
 
     const totalClearedRowData: any[] = ['Total Cleared Units@Consumer bus'];
     allResults.forEach((r, idx) => {
-      const colChar = getColLetter(idx + 2);
-      const startRow = todUnitsRowNums[todSlabs[0]];
-      const endRow = todUnitsRowNums[todSlabs[todSlabs.length - 1]];
-      const formula = `SUM(${colChar}${startRow}:${colChar}${endRow})`;
-      totalClearedRowData.push({ formula });
+      if (todSlabs.length > 0) {
+        const colChar = getColLetter(idx + 2);
+        const startRow = todUnitsRowNums[todSlabs[0]];
+        const endRow = todUnitsRowNums[todSlabs[todSlabs.length - 1]];
+        const formula = `SUM(${colChar}${startRow}:${colChar}${endRow})`;
+        totalClearedRowData.push({ formula });
+      } else {
+        totalClearedRowData.push(0);
+      }
     });
     const totalClearedRow = sheet.addRow(totalClearedRowData);
     totalClearedRow.font = { bold: true };
@@ -946,7 +954,7 @@ export class SavingsCalculatorExportService {
     const clearedVsActualRowData: any[] = ['Cleared vs Actual consumption %'];
     allResults.forEach((r, idx) => {
       const colChar = getColLetter(idx + 2);
-      const formula = `${colChar}${totalClearedRowNumber}/${colChar}${totalConsumptionRowNumber}`;
+      const formula = `IFERROR(${colChar}${totalClearedRowNumber}/${colChar}${totalConsumptionRowNumber}, 0)`;
       clearedVsActualRowData.push({ formula });
     });
     const clearedVsActualRow = sheet.addRow(clearedVsActualRowData);
