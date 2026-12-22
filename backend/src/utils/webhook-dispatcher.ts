@@ -5,6 +5,10 @@ export class WebhookDispatcher {
   public static async dispatch(type: string, payload: any) {
     const receivers = config.webhookReceivers;
     if (!receivers || receivers.length === 0) return;
+    if (!config.webhookSecret) {
+      console.warn('[WebhookDispatcher] Skipping dispatch: WEBHOOK_SECRET is not configured.');
+      return;
+    }
 
     console.log(`[WebhookDispatcher] Dispatching event "${type}" to ${receivers.length} receivers...`);
     const promises = receivers.map(async (url) => {

@@ -104,7 +104,7 @@ async function main() {
 
   const username = process.env.ADMIN_USERNAME || 'admin';
   const email = process.env.ADMIN_EMAIL || 'admin@iexdashboard.local';
-  const password = process.env.ADMIN_PASSWORD || 'admin';
+  const password = process.env.ADMIN_PASSWORD;
 
   // 1. Check if admin exists
   const existingAdmin = await prisma.user.findUnique({
@@ -113,6 +113,8 @@ async function main() {
 
   if (existingAdmin) {
     console.log(`Admin user '${username}' already exists. Skipping seed to prevent password overwrite.`);
+  } else if (!password) {
+    console.warn('ADMIN_PASSWORD is not set; skipping admin user creation.');
   } else {
     // 2. Hash password
     const saltRounds = 10;

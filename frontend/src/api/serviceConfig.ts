@@ -30,6 +30,9 @@ function getBaseUrl() {
   if (port === '8083') {
     return `${protocol}//${hostname}:5002`;
   }
+  if (port === '' || port === '80' || port === '443') {
+    return `${protocol}//${hostname}`;
+  }
   return `${protocol}//${hostname}:5001`;
 }
 

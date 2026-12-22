@@ -5,7 +5,7 @@ services:
     image: postgres:${POSTGRES_VERSION:-17}
     container_name: iex-postgres-${ENV_SUFFIX:-dev}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_BIND_IP:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -22,9 +22,12 @@ services:
   iex-redis:
     image: redis:7-alpine
     container_name: iex-redis-${ENV_SUFFIX:-dev}
+    command: ["sh", "-c", "if [ -n \"$$REDIS_PASSWORD\" ]; then exec redis-server --requirepass \"$$REDIS_PASSWORD\"; else exec redis-server; fi"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     restart: unless-stopped
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
 
@@ -52,7 +55,7 @@ services:
     environment:
       - TZ=Asia/Kolkata
       - DATABASE_URL=${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@iex-postgres:5432/${POSTGRES_DB:-Prolt_Operations}}
-      - REDIS_URL=redis://iex-redis:6379
+      - REDIS_URL=${REDIS_URL:-redis://iex-redis:6379}
     volumes:
       - ./uploads:/app/uploads
 

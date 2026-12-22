@@ -38,7 +38,7 @@ const config: Config = {
   webhookReceivers: process.env.WEBHOOK_RECEIVERS
     ? process.env.WEBHOOK_RECEIVERS.split(',').map(s => s.trim()).filter(Boolean)
     : [],
-  webhookSecret: process.env.WEBHOOK_SECRET || 'super_secret_webhook_token_123',
+  webhookSecret: process.env.WEBHOOK_SECRET || '',
 };
 
 export default config;

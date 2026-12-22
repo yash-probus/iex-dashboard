@@ -75,7 +75,7 @@ export const triggerScraper = async (req: Request, res: Response) => {
 export const importScrapedData = async (req: Request, res: Response) => {
   const config = require('../../config').default;
   const token = req.headers['x-webhook-token'];
-  if (!token || token !== config.webhookSecret) {
+  if (!config.webhookSecret || !token || token !== config.webhookSecret) {
     return res.status(401).json({ success: false, message: 'Unauthorized' });
   }
 

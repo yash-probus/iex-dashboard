@@ -17,13 +17,12 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const SUPERADMIN_EMAIL = 'super.admin@probus.io';
-const SUPERADMIN_FIXED_OTP = '749261';
+const DEV_FIXED_OTP_EMAIL = process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP_EMAIL : undefined;
+const DEV_FIXED_OTP = process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP : undefined;
 
 export const generateAndSendOTP = async (email: string): Promise<void> => {
-  // If it's the superadmin, we don't need to generate a new one or send an email.
-  if (email === SUPERADMIN_EMAIL) {
-    console.log(`[DEV MODE] Superadmin login requested. Use fixed OTP.`);
+  if (DEV_FIXED_OTP_EMAIL && DEV_FIXED_OTP && email === DEV_FIXED_OTP_EMAIL) {
+    console.log(`[DEV MODE] Fixed OTP login requested for configured dev email.`);
     return;
   }
 
@@ -89,9 +88,8 @@ export const generateAndSendOTP = async (email: string): Promise<void> => {
 };
 
 export const verifyOTP = (email: string, enteredOtp: string): boolean => {
-  // Superadmin bypass
-  if (email === SUPERADMIN_EMAIL) {
-    return enteredOtp === SUPERADMIN_FIXED_OTP;
+  if (DEV_FIXED_OTP_EMAIL && DEV_FIXED_OTP && email === DEV_FIXED_OTP_EMAIL) {
+    return enteredOtp === DEV_FIXED_OTP;
   }
 
   const stored = otpStore.get(email);

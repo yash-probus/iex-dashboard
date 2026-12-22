@@ -39,11 +39,11 @@ TIMEZONE = "Asia/Kolkata"
 OPEN_METEO_WEATHER_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 
 DB_CONFIG = {
-    "host": os.getenv("PGHOST", "13.206.77.155"),
-    "port": int(os.getenv("PROD_PGPORT", os.getenv("PGPORT", "5436"))),
+    "host": os.getenv("PGHOST", "localhost"),
+    "port": int(os.getenv("PROD_PGPORT", os.getenv("PGPORT", "5432"))),
     "database": os.getenv("PGDATABASE", "Prolt_Operations"),
     "user": os.getenv("PGUSER", "postgres"),
-    "password": os.getenv("PGPASSWORD", "iex_sec_k9P2mX_2026"),
+    "password": os.environ["PGPASSWORD"],
 }
 
 TABLE_NAME = os.getenv("WEATHER_TABLE", "weather_regionwise")

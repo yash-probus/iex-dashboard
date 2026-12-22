@@ -13,12 +13,23 @@
 # Environment files
 # =========================
 **/.env
+**/.env.*
 **/.env.local
 **/.env.development
 **/.env.production.local
 
-# Keep example env files
+# Keep example env files & non-secret frontend prod URL
 !**/.env.example
+!frontend/.env.production
+
+# =========================
+# Keys & Certificates
+# =========================
+*.pem
+*.key
+*_key
+*.p12
+*.pfx
 
 # =========================
 # Logs

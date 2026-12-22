@@ -2,28 +2,32 @@
 # ==============================================================================
 # Cross-Cloud Automated Database Backup: AWS EC2 -> GCP VM
 # Target: Prolt_Operations (PostgreSQL)
-# Destination: yash_probus_io@8.231.105.144:/mnt/backups/iex_db_backups
 # ==============================================================================
 
 set -e
 
 DATE=$(date +"%Y-%m-%d_%H-%M-%S")
-BACKUP_DIR="/mnt/storage/iex_db_backups"
+BACKUP_DIR="${BACKUP_DIR:-/mnt/storage/iex_db_backups}"
 BACKUP_FILENAME="prolt_operations_prod_${DATE}.sql.gz"
 BACKUP_FILE="${BACKUP_DIR}/${BACKUP_FILENAME}"
-PROD_CONTAINER="iex-postgres-prod"
-DB_NAME="Prolt_Operations"
-DB_URL="postgresql://postgres:iex_sec_k9P2mX_2026@127.0.0.1:5436/Prolt_Operations"
+PROD_CONTAINER="${PROD_CONTAINER:-iex-postgres-prod}"
+DB_NAME="${POSTGRES_DB:-Prolt_Operations}"
+DB_URL="${BACKUP_DB_URL:-${DATABASE_URL:-}}"
 
-# GCP VM Destination
-GCP_USER="yash_probus_io"
-GCP_IP="8.231.105.144"
-GCP_DEST_DIR="/mnt/backups/iex_db_backups"
-SSH_KEY="${HOME}/.ssh/gcp_backup_key"
+# GCP VM Destination (override via environment variables)
+GCP_USER="${GCP_USER:-}"
+GCP_IP="${GCP_IP:-}"
+GCP_DEST_DIR="${GCP_DEST_DIR:-/mnt/backups/iex_db_backups}"
+SSH_KEY="${GCP_SSH_KEY:-${HOME}/.ssh/gcp_backup_key}"
 
 # Retention settings
 LOCAL_RETENTION_DAYS=7   # Keep 7 days on AWS (conserves disk space)
 GCP_RETENTION_DAYS=30    # Keep 30 days on GCP for disaster recovery
+
+if [ -z "$GCP_USER" ] || [ -z "$GCP_IP" ]; then
+  echo "Error: GCP_USER and GCP_IP environment variables must be set."
+  exit 1
+fi
 
 mkdir -p "$BACKUP_DIR"
  
@@ -37,7 +41,11 @@ echo "[1/4] Dumping PRODUCTION database $DB_NAME from $PROD_CONTAINER..."
 if docker ps --format '{{.Names}}' | grep -q "^${PROD_CONTAINER}$"; then
   docker exec "$PROD_CONTAINER" pg_dump -U postgres --no-owner --no-privileges "$DB_NAME" | gzip > "$BACKUP_FILE"
 else
-  echo "Warning: Container $PROD_CONTAINER not found by name, falling back to port 5436..."
+  echo "Warning: Container $PROD_CONTAINER not found by name, falling back to DB_URL..."
+  if [ -z "$DB_URL" ]; then
+    echo "Error: BACKUP_DB_URL or DATABASE_URL must be set when $PROD_CONTAINER is not running."
+    exit 1
+  fi
   pg_dump --dbname="$DB_URL" --no-owner --no-privileges | gzip > "$BACKUP_FILE"
 fi
 

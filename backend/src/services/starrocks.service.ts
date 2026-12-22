@@ -5,11 +5,15 @@ export class StarrocksService {
 
   private static getPool(): mysql.Pool {
     if (!this.pool) {
+      const password = process.env.STARROCKS_PASSWORD;
+      if (!password) {
+        throw new Error('STARROCKS_PASSWORD environment variable is not configured.');
+      }
       this.pool = mysql.createPool({
         host: process.env.STARROCKS_HOST || 'prolt-prod-starrocks.probussense.com',
         port: Number(process.env.STARROCKS_PORT) || 9030,
         user: process.env.STARROCKS_USER || 'read_only_user',
-        password: process.env.STARROCKS_PASSWORD || 'Probus@123',
+        password,
         database: process.env.STARROCKS_DATABASE || 'prolt_hes_db',
         waitForConnections: true,
         connectionLimit: 10,
