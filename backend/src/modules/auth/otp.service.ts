@@ -1,5 +1,6 @@
 import otpGenerator from 'otp-generator';
 import nodemailer from 'nodemailer';
+import crypto from 'crypto';
 import path from 'path';
 
 // In-memory store for OTPs. In production, use Redis or DB.
@@ -17,12 +18,15 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const DEV_FIXED_OTP_EMAIL = process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP_EMAIL : undefined;
-const DEV_FIXED_OTP = process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP : undefined;
+const FIXED_OTP_EMAIL = (process.env.FIXED_OTP_EMAIL || (process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP_EMAIL : '') || '').trim().toLowerCase();
+const FIXED_OTP = (process.env.FIXED_OTP || (process.env.NODE_ENV === 'development' ? process.env.DEV_FIXED_OTP : '') || '').trim();
+
+const isFixedOtpEmail = (email: string): boolean =>
+  Boolean(FIXED_OTP_EMAIL && FIXED_OTP && email.trim().toLowerCase() === FIXED_OTP_EMAIL);
 
 export const generateAndSendOTP = async (email: string): Promise<void> => {
-  if (DEV_FIXED_OTP_EMAIL && DEV_FIXED_OTP && email === DEV_FIXED_OTP_EMAIL) {
-    console.log(`[DEV MODE] Fixed OTP login requested for configured dev email.`);
+  if (isFixedOtpEmail(email)) {
+    console.log(`[AUTH] Fixed OTP login requested for configured account.`);
     return;
   }
 
@@ -88,8 +92,10 @@ export const generateAndSendOTP = async (email: string): Promise<void> => {
 };
 
 export const verifyOTP = (email: string, enteredOtp: string): boolean => {
-  if (DEV_FIXED_OTP_EMAIL && DEV_FIXED_OTP && email === DEV_FIXED_OTP_EMAIL) {
-    return enteredOtp === DEV_FIXED_OTP;
+  if (isFixedOtpEmail(email)) {
+    const a = Buffer.from(enteredOtp.trim(), 'utf8');
+    const b = Buffer.from(FIXED_OTP, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   const stored = otpStore.get(email);
