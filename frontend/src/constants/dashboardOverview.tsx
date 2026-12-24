@@ -134,48 +134,12 @@ export const RESOURCE_CENTER_ITEMS: OverviewItemConfig[] = [
 
 export const FORECAST_ITEMS: OverviewItemConfig[] = [
   {
-    key: 'price-forecast',
-    title: 'Price Forecast',
-    description: 'Forecasted clearing prices for DAM, RTM, and GDAM markets.',
-    path: '/forecast/price/dam',
-    icon: <TimelineIcon fontSize="medium" />,
-    color: '#8B5CF6',
-    subItems: [
-      { key: 'price-dam', title: 'DAM', path: '/forecast/price/dam', icon: <ChartIcon fontSize="small" /> },
-      { key: 'price-rtm', title: 'RTM', path: '/forecast/price/rtm', icon: <TimerIcon fontSize="small" /> },
-      { key: 'price-gdam', title: 'GDAM', path: '/forecast/price/gdam', icon: <BoltIcon fontSize="small" /> },
-    ]
-  },
-  {
     key: 'market-recommendation',
     title: 'Market Recommendation',
     description: 'Best market recommendations across DAM, RTM, and GDAM to maximize savings.',
     path: '/forecast/market-recommendation',
     icon: <PriceCheckIcon fontSize="medium" />,
     color: '#10B981',
-  },
-  {
-    key: 'demand-forecast',
-    title: 'Demand Forecast',
-    description: 'Forecasted load curves for consumers and national grids.',
-    path: '/forecast/demand/consumer',
-    icon: <TimelineIcon fontSize="medium" />,
-    color: '#00BFA5',
-    subItems: [
-      { key: 'demand-consumer', title: 'Consumer', path: '/forecast/demand/consumer', icon: <BusinessIcon fontSize="small" /> },
-      { key: 'demand-all-india', title: 'All India', path: '/forecast/demand/all-india', icon: <TimelineIcon fontSize="small" /> },
-    ]
-  },
-  {
-    key: 'generation-forecast',
-    title: 'Generation Forecast',
-    description: 'Forecasted solar, wind, and NPP generation data.',
-    path: '/forecast/generation/npp',
-    icon: <BoltIcon fontSize="medium" />,
-    color: '#FF7043',
-    subItems: [
-      { key: 'gen-npp', title: 'NPP Generation', path: '/forecast/generation/npp', icon: <BoltIcon fontSize="small" /> },
-    ]
   }
 ];
 

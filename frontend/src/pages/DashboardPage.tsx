@@ -81,14 +81,6 @@ const MODULES = [
     color: '#0D9488'
   },
   {
-    key: 'forecast',
-    title: 'Forecast Analytics',
-    description: 'Forecast clearing prices for DAM, RTM, GDAM, and load curves for consumers and national grids.',
-    path: '/forecast',
-    icon: <TimelineIcon sx={{ fontSize: 24 }} />,
-    color: '#8B5CF6'
-  },
-  {
     key: 'market-recommendation',
     title: 'Market Recommendation',
     description: 'Best market recommendations across DAM, RTM, and GDAM to maximize procurement savings.',

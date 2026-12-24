@@ -95,7 +95,6 @@ app.use('/api/savings-calculator', savingsCalculatorRoutes);
 app.use('/api/savings-calculator-new', savingsCalculatorNewRoutes);
 app.use('/api/uttarakhand-saving-calc', authMiddleware, uttarakhandSavingCalcRoutes);
 app.use('/api/forecast', authMiddleware, forecastRoutes);
-app.use('/forecast', authMiddleware, forecastRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/proposals', authMiddleware, proposalRoutes);
 app.use('/api/trader-performance', authMiddleware, traderPerformanceRoutes);

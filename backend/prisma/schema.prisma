@@ -360,27 +360,6 @@ model ApiLog {
   @@schema("public")
 }
 
-model ForecastAllIndiaDemandV2 {
-  timestamp       DateTime @id
-  forecast_demand Float?
-
-  @@map("all_india_demand_forecasting_v2")
-  @@schema("forecasting")
-}
-
-model GenerationForecasting {
-  id                     Int       @id @default(autoincrement())
-  forecast_generated_at  DateTime?
-  forecast_for_timestamp DateTime?
-  source                 String?   @db.VarChar(50)
-  forecast_mw            Float?
-  model_name             String?   @db.VarChar(100)
-  model_version          String?   @db.VarChar(50)
-
-  @@map("Generation_forecasting")
-  @@schema("forecasting")
-}
-
 model MarketOperation {
   id        String   @id @default(uuid())
   date      DateTime @db.Date
@@ -646,124 +625,6 @@ model AuditLog {
   @@schema("public")
 }
 
-model ForecastGdam {
-  id             String   @id @default(uuid())
-  date           String   @default("") @db.VarChar(10)
-  intervalNumber Int      @default(0) @db.SmallInt
-  intervalTime   String   @default("") @db.VarChar(15)
-  purchaseBid    Decimal  @default(0) @db.Decimal(18, 4)
-  sellBid        Decimal  @default(0) @db.Decimal(18, 4)
-  mcv            Decimal  @default(0) @db.Decimal(18, 4)
-  fsv            Decimal  @default(0) @db.Decimal(18, 4)
-  mcp            Decimal  @default(0) @db.Decimal(18, 4)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @default(now()) @updatedAt
-
-  @@index([date])
-  @@index([intervalNumber])
-  @@index([intervalTime])
-  @@map("gdam_forecasting")
-  @@schema("forecasting")
-}
-
-model DamForecasting {
-  forecasting_for DateTime
-  time_block      Int      @db.SmallInt
-  model_number    Int
-  forecast_date   DateTime
-  predicted_mcp   Decimal  @db.Decimal(18, 4)
-  confidence_pct  Decimal? @db.Decimal(5, 2)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @default(now()) @updatedAt
-  id              String   @id @default(uuid())
-  price_range     String?  @db.VarChar(50)
-
-  @@unique([forecasting_for, time_block, model_number, forecast_date])
-  @@index([forecasting_for])
-  @@index([time_block])
-  @@map("dam_forecasting")
-  @@schema("forecasting")
-}
-
-model RtmDayahead {
-  id              String   @id @default(uuid())
-  date            String   @db.VarChar(10)
-  intervalNumber  Int      @db.SmallInt
-  intervalTime    String   @db.VarChar(15)
-  forecastingFor  DateTime @db.Date
-  forecastDate    DateTime @db.Timestamp(6)
-  predictedMcp    Decimal  @db.Decimal(18, 4)
-  predictedMcpP10 Decimal? @db.Decimal(18, 4)
-  predictedMcpP50 Decimal? @db.Decimal(18, 4)
-  predictedMcpP90 Decimal? @db.Decimal(18, 4)
-  confidence      Decimal? @db.Decimal(18, 4)
-  price_range     String?  @db.VarChar(50)
-  modelVersion    String?  @db.VarChar(50)
-  modelNumber     Int      @default(1)
-  createdAt       DateTime @default(now()) @db.Timestamp(6)
-  updatedAt       DateTime @updatedAt @db.Timestamp(6)
-
-  @@unique([date, intervalNumber], map: "rtm_dayahead_date_block_uidx")
-  @@map("rtm_dayahead")
-  @@schema("forecasting")
-}
-
-model RtmNowcast {
-  id              String   @id @default(uuid())
-  date            String   @db.VarChar(10)
-  intervalNumber  Int      @db.SmallInt
-  intervalTime    String   @db.VarChar(15)
-  forecastedAt    DateTime @db.Timestamp(6)
-  currentBlock    Int?     @db.SmallInt
-  predictedMcp    Decimal  @db.Decimal(18, 4)
-  predictedMcpP10 Decimal? @db.Decimal(18, 4)
-  predictedMcpP50 Decimal? @db.Decimal(18, 4)
-  predictedMcpP90 Decimal? @db.Decimal(18, 4)
-  confidence      Decimal? @db.Decimal(18, 4)
-  price_range     String?  @db.VarChar(50)
-  modelVersion    String?  @db.VarChar(50)
-  createdAt       DateTime @default(now()) @db.Timestamp(6)
-  updatedAt       DateTime @updatedAt @db.Timestamp(6)
-
-  @@index([date, intervalNumber, forecastedAt(sort: Desc)], map: "rtm_nowcast_date_block_idx")
-  @@map("rtm_nowcast")
-  @@schema("forecasting")
-}
-
-model ForecastConsumerDemand {
-  timestamp        DateTime
-  slotNumber       Int      @map("slot_number") @db.SmallInt
-  actualEnergy     Decimal? @map("actual_energy") @db.Decimal(18, 4)
-  forecastedEnergy Decimal? @map("forecasted_energy") @db.Decimal(18, 4)
-  confidence       Decimal? @db.Decimal(18, 4)
-  meter_id         String   @default("X2521837") @db.VarChar(50)
-
-  @@unique([meter_id, timestamp], map: "uq_consumer_demand_meter_timestamp")
-  @@index([meter_id, timestamp], map: "idx_cdf_meter_timestamp")
-  @@map("consumer_demand_forecasting")
-  @@ignore
-  @@schema("forecasting")
-}
-
-model ForecastAllIndiaDemand {
-  id               String   @id @default(uuid())
-  date             String   @db.VarChar(10)
-  hour             String   @db.VarChar(5)
-  intervalNumber   Int      @db.SmallInt
-  timeBlock        String   @db.VarChar(15)
-  forecastedDemand Decimal  @db.Decimal(18, 4)
-  actualDemand     Decimal? @db.Decimal(18, 4)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@unique([date, intervalNumber])
-  @@index([date])
-  @@index([intervalNumber])
-  @@index([timeBlock])
-  @@map("all_india_demand_forecasting")
-  @@schema("forecasting")
-}
-
 model UserAuditLog {
   id           String   @id @default(uuid())
   action       String   @db.VarChar(50)
@@ -786,27 +647,6 @@ model MarketForecasting {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@map("market_forecasting")
-  @@schema("forecasting")
-}
-
-model gdam_dayahead_forecast {
-  id              String    @id
-  date            String    @db.VarChar(10)
-  intervalNumber  Int       @db.SmallInt
-  intervalTime    String    @db.VarChar(15)
-  forecastingFor  DateTime? @db.Date
-  forecastDate    DateTime?
-  predictedMcp    Decimal?  @db.Decimal(18, 4)
-  predictedMcpP10 Decimal?  @db.Decimal(18, 4)
-  predictedMcpP50 Decimal?  @db.Decimal(18, 4)
-  predictedMcpP90 Decimal?  @db.Decimal(18, 4)
-  confidence      Decimal?  @db.Decimal(18, 4)
-  price_range     String?   @db.VarChar(30)
-  modelVersion    String?   @db.VarChar(100)
-  modelNumber     Int?      @default(1)
-  createdAt       DateTime? @default(now())
-  updatedAt       DateTime? @default(now())
-
   @@schema("forecasting")
 }
 
@@ -939,50 +779,6 @@ model TraderPerformanceActualEntryHistory {
 
   @@index([entryId])
   @@map("trader_performance_actual_entry_histories")
-  @@schema("public")
-}
-
-model forecasting_GdamMcpForecast {
-  id               Int       @id @default(autoincrement())
-  date             DateTime  @db.Date
-  interval_number  Int
-  interval_time    String    @db.VarChar(20)
-  forecast_mcp     Decimal   @db.Decimal(10, 2)
-  confidence       Decimal?  @default(90.92) @db.Decimal(5, 2)
-  price_range      String?   @db.VarChar(50)
-  model_number     Int?      @default(1)
-  model_version    String?   @default("v3_catboost") @db.VarChar(50)
-  forecasting_date DateTime? @db.Date
-  forecast_date    DateTime? @db.Date
-  forecasting_for  DateTime? @db.Date
-  created_at       DateTime? @default(now()) @db.Timestamptz(6)
-
-  @@unique([date, interval_number, model_number], map: "unique_gdam_model_slot_forecasting")
-  @@index([date], map: "idx_gdam_forecast_date_fc")
-  @@index([date], map: "idx_gdam_forecast_date_fc_dev")
-  @@map("GdamMcpForecast")
-  @@schema("forecasting")
-}
-
-model public_GdamMcpForecast {
-  id               Int       @id @default(autoincrement())
-  date             DateTime  @db.Date
-  interval_number  Int
-  interval_time    String    @db.VarChar(20)
-  forecast_mcp     Decimal   @db.Decimal(10, 2)
-  confidence       Decimal?  @default(90.92) @db.Decimal(5, 2)
-  price_range      String?   @db.VarChar(50)
-  model_number     Int?      @default(1)
-  model_version    String?   @default("v3_catboost") @db.VarChar(50)
-  forecasting_date DateTime? @db.Date
-  forecast_date    DateTime? @db.Date
-  forecasting_for  DateTime? @db.Date
-  created_at       DateTime? @default(now()) @db.Timestamptz(6)
-
-  @@unique([date, interval_number, model_number], map: "unique_gdam_model_slot_public")
-  @@index([date], map: "idx_gdam_forecast_date_pub")
-  @@index([date], map: "idx_gdam_forecast_date_pub_dev")
-  @@map("GdamMcpForecast")
   @@schema("public")
 }
 

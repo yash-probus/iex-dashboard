@@ -44,7 +44,6 @@ const UttarakhandSavingCalcPage = lazy(() => import('../pages/UttarakhandSavingC
 const UttarakhandSavingCalcAnalysisPage = lazy(() => import('../pages/UttarakhandSavingCalcAnalysisPage'));
 
 const TraderPerformanceDashboardPage = lazy(() => import('../pages/TraderPerformanceDashboardPage'));
-const ForecastPage = lazy(() => import('../pages/ForecastPage'));
 const MarketRecommendationPage = lazy(() => import('../pages/MarketRecommendationPage'));
 const TraderPerformancePage = lazy(() => import('../pages/TraderPerformancePage'));
 const TraderPerformanceDailyPage = lazy(() => import('../pages/TraderPerformanceDailyPage'));
@@ -103,16 +102,9 @@ export default function AppRoutes() {
               <Route path="market-operations/bidding-strategy" element={<BiddingStrategyPage />} />
               <Route path="markets" element={<Navigate to="/dam" replace />} />
 
-              {/* Forecast Sub-pages */}
-              <Route path="forecast/price/dam" element={<ForecastPage />} />
-              <Route path="forecast/price/rtm" element={<ForecastPage />} />
-              <Route path="forecast/price/gdam" element={<ForecastPage />} />
+              {/* Market Recommendation Route */}
               <Route path="forecast/market-recommendation" element={<MarketRecommendationPage />} />
-              <Route path="forecast/demand/consumer" element={<ForecastPage />} />
-              <Route path="forecast/demand/all-india" element={<ForecastPage />} />
-              <Route path="forecast/generation/npp" element={<ForecastPage />} />
-              <Route path="forecast/generation/npf" element={<Navigate to="/forecast/generation/npp" replace />} />
-              <Route path="forecast" element={<Navigate to="/forecast/price/dam" replace />} />
+              <Route path="forecast" element={<Navigate to="/forecast/market-recommendation" replace />} />
 
               {/* Resource Center Sub-pages */}
               <Route path="resource-center/region-state" element={<RegionStatePage />} />

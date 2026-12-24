@@ -19,8 +19,8 @@ export default function ModuleLayout() {
 
   if (location.pathname.startsWith('/forecast')) {
     activeItems = FORECAST_ITEMS;
-    activeModuleTitle = 'Forecast Analytics';
-    activeModuleColor = '#8B5CF6';
+    activeModuleTitle = 'Market Recommendation';
+    activeModuleColor = '#10B981';
   } else if (location.pathname.startsWith('/dam') || location.pathname.startsWith('/gdam') || location.pathname.startsWith('/rtm') || location.pathname.startsWith('/rec') || location.pathname.startsWith('/markets')) {
     activeItems = MARKET_ITEMS;
     activeModuleTitle = 'IEX Market';

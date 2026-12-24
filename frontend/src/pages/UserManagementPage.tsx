@@ -22,7 +22,6 @@ const AVAILABLE_MODULES = [
   { id: 'savings-calculator', label: 'Savings Calculator' },
   { id: 'savings-calculator-new', label: 'Savings Calculator (New)' },
   { id: 'uttarakhand-saving-calc', label: 'Uttarakhand Saving Calc' },
-  { id: 'forecast', label: 'Forecast Analytics' },
   { id: 'market-recommendation', label: 'Market Recommendation' },
   { id: 'api-logs', label: 'API Logs' },
   { id: 'user-management', label: 'User Management' },

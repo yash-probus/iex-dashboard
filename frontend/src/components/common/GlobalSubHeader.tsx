@@ -37,8 +37,18 @@ export default function GlobalSubHeader() {
   let activeModuleTitle = '';
 
   if (location.pathname.startsWith('/forecast')) {
-    activeItems = FORECAST_ITEMS;
-    activeModuleTitle = 'Forecast Analytics';
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', mx: 2 }}>
+        <Breadcrumbs separator={<NavigateNext fontSize="small" />} aria-label="breadcrumb">
+          <MuiLink component={Link} to="/" underline="hover" color="inherit">
+            Home
+          </MuiLink>
+          <Typography color="text.primary" fontWeight={600}>
+            Market Recommendation
+          </Typography>
+        </Breadcrumbs>
+      </Box>
+    );
   } else if (location.pathname.startsWith('/dam') || location.pathname.startsWith('/gdam') || location.pathname.startsWith('/rtm') || location.pathname.startsWith('/rec') || location.pathname.startsWith('/markets')) {
     activeItems = MARKET_ITEMS;
     activeModuleTitle = 'IEX Market';
