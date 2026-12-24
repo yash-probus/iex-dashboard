@@ -44,6 +44,7 @@ const VOLTAGE_OPTIONS = [
 ];
 
 const DISCOM_OPTIONS = [
+  'UPCL',
   'PVVNL',
   'DVVNL',
   'MVVNL',

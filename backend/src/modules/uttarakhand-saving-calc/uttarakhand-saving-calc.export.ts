@@ -452,7 +452,7 @@ export class UttarakhandSavingCalcExportService {
       const energyRow = sheet.addRow(['Energy Charges', baseEnergyCharges]);
       rowMapping['energyChargesRow'] = energyRow.number;
       
-      sheet.addRow(['FPPA Surcharge', fppaCharges]);
+      sheet.addRow([`FPPA Surcharge (Rs. ${fppaPercent}/kVAh)`, fppaCharges]);
       sheet.addRow(['Demand & Fixed Charges', baseDemandCharges]);
     }
     
@@ -515,7 +515,7 @@ export class UttarakhandSavingCalcExportService {
       let baseEnergyChargesAfterOA = Math.round((result as any).discomEnergyChargesAfterOA ?? (result.totalDiscomAfterProlt || 0));
 
       sheet.addRow(['Energy Charges', baseEnergyChargesAfterOA]);
-      sheet.addRow(['FPPA Surcharge', fppaChargesAfterOA]);
+      sheet.addRow([`FPPA Surcharge (Rs. ${fppaPercent}/kVAh)`, fppaChargesAfterOA]);
       sheet.addRow(['Demand & Fixed Charges', baseDemandChargesAfterOA]);
     }
     
@@ -765,7 +765,7 @@ export class UttarakhandSavingCalcExportService {
       }
     };
 
-    applyBordersRange(breakdownHeaderRow.number, todTotalRow.number, 8);
+    applyBordersRange(breakdownHeaderRow.number, todTotalRow.number, 12);
     applyBordersRange(baseHeaderRow.number, baseTotalRow.number, 2);
     applyBordersRange(afterHeaderRow.number, afterTotalRow.number, 2);
     applyBordersRange(lossesHeaderRow.number, lossesHeaderRow.number + 3, 5);
@@ -1084,7 +1084,10 @@ export class UttarakhandSavingCalcExportService {
     for (let i = 2; i <= numMonths + 1; i++) platformFeeRow.getCell(i).numFmt = '"₹"#,##,##0';
     const platformFeeRowNumber = platformFeeRow.number;
 
-    const valueShareRowData: any[] = ['Value-Share for Energy Platform (15% of Saving)'];
+    const proltMarginPct = entry.proltMargin !== null && entry.proltMargin !== undefined
+      ? (Number(entry.proltMargin) <= 1 && Number(entry.proltMargin) > 0 ? Number(entry.proltMargin) * 100 : Number(entry.proltMargin))
+      : 15;
+    const valueShareRowData: any[] = [`Value-Share for Energy Platform (${proltMarginPct}% of Saving)`];
     allResults.forEach((r, idx) => {
       const mMapping = monthRowMap[r.monthStr];
       const formula = `'${mMapping.sheetName}'!B${mMapping.valueShareRow}`;

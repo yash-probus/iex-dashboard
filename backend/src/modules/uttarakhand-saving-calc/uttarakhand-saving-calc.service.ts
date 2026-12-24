@@ -492,8 +492,8 @@ export class UttarakhandSavingCalcService {
 
         aggregatedCosts.totalDiscomCost += result.totalBaselineCost || 0;
         aggregatedCosts.demandAndFixedCharges += result.demandCharge || 0;
-        aggregatedCosts.miscellaneousCharges += (result.electricityDuty || 0) + (result.miscellaneousCharges || 0);
-        aggregatedCosts.energyCharges += ((result.totalBaselineCost || 0) - (result.demandCharge || 0) - (result.electricityDuty || 0) - (result.miscellaneousCharges || 0));
+        aggregatedCosts.miscellaneousCharges += (result.electricityDuty || 0) + ((result as any).greenEnergyCess || 0) + (result.miscellaneousCharges || 0);
+        aggregatedCosts.energyCharges += ((result.totalBaselineCost || 0) - (result.demandCharge || 0) - (result.electricityDuty || 0) - ((result as any).greenEnergyCess || 0) - (result.miscellaneousCharges || 0));
         aggregatedCosts.peakDemand = Math.max(aggregatedCosts.peakDemand, result.peakDemand || 0);
         aggregatedCosts.demandChargeRate = result.demandChargeRate || aggregatedCosts.demandChargeRate;
 
@@ -549,6 +549,14 @@ export class UttarakhandSavingCalcService {
     let totalDiscomAfterProlt = 0;
     let demandCharge = 0;
     let electricityDuty = 0;
+    let electricityDutyAfterOA = 0;
+    let greenEnergyCess = 0;
+    let greenEnergyCessAfterOA = 0;
+    let fppaCharge = 0;
+    let fppaChargeAfterOA = 0;
+    let baselineEnergyCharges = 0;
+    let discomEnergyChargesAfterOA = 0;
+    let grossSavings = 0;
     let peakDemand = 0;
     let totalConsumerBusEnergyKwh = 0;
     let demandChargeRate = 0;
@@ -576,6 +584,14 @@ export class UttarakhandSavingCalcService {
           totalDiscomAfterProlt += res.totalDiscomAfterProlt;
           demandCharge += res.demandCharge;
           electricityDuty += res.electricityDuty;
+          electricityDutyAfterOA += (res as any).electricityDutyAfterOA || 0;
+          greenEnergyCess += (res as any).greenEnergyCess || 0;
+          greenEnergyCessAfterOA += (res as any).greenEnergyCessAfterOA || 0;
+          fppaCharge += (res as any).fppaCharge || 0;
+          fppaChargeAfterOA += (res as any).fppaChargeAfterOA || 0;
+          baselineEnergyCharges += (res as any).baselineEnergyCharges || 0;
+          discomEnergyChargesAfterOA += (res as any).discomEnergyChargesAfterOA || 0;
+          grossSavings += (res as any).grossSavings || 0;
           peakDemand = Math.max(peakDemand, (res as any).peakDemand || 0);
           totalConsumerBusEnergyKwh += (res as any).totalConsumerBusEnergyKwh || res.totalMarketEnergyKwh;
           demandChargeRate = (res as any).demandChargeRate || demandChargeRate;
@@ -618,9 +634,17 @@ export class UttarakhandSavingCalcService {
       totalBaselineCost,
       totalLandedExchangeCost,
       totalDiscomAfterProlt,
+      baselineEnergyCharges,
+      discomEnergyChargesAfterOA,
+      fppaCharge,
+      fppaChargeAfterOA,
       totalSavings,
+      grossSavings,
       demandCharge,
       electricityDuty,
+      electricityDutyAfterOA,
+      greenEnergyCess,
+      greenEnergyCessAfterOA,
       arrearAmount: entry.arrearAmount ? Number(entry.arrearAmount) : 0,
       currentLpsc: entry.currentLpsc ? Number(entry.currentLpsc) : 0,
       discom: entry.discom,

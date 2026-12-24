@@ -734,20 +734,38 @@ export const RedesignedSavingsReport: React.FC<{ calcEntry: any; allResults: { m
                     </TableRow>
                     {!!marketDecisionResult.fppaCharge && (
                       <TableRow>
-                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>FPPA Surcharge ({marketDecisionResult.fppaPercent || 10}%)</TableCell>
+                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>
+                          {marketDecisionResult.greenEnergyCess !== undefined
+                            ? `FPPA Surcharge (Rs. ${marketDecisionResult.fppaPercent || 0}/kVAh)`
+                            : `FPPA Surcharge (${marketDecisionResult.fppaPercent || 10}%)`}
+                        </TableCell>
                         <TableCell sx={{ fontWeight: 700, textAlign: 'right', borderBottom: '1px solid #E2E8F0', py: 1.5 }}>₹{Math.round(marketDecisionResult.fppaCharge).toLocaleString('en-IN')}</TableCell>
                       </TableRow>
                     )}
                     {!!marketDecisionResult.demandCharge && (
                       <TableRow>
-                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>Demand Charges ({marketDecisionResult.demandChargeKwRate || 250} ₹/kW)</TableCell>
+                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>
+                          {marketDecisionResult.greenEnergyCess !== undefined
+                            ? `Demand Charges (${marketDecisionResult.demandChargeRate || 410} ₹/kVA)`
+                            : `Demand Charges (${marketDecisionResult.demandChargeKwRate || 250} ₹/kW)`}
+                        </TableCell>
                         <TableCell sx={{ fontWeight: 700, textAlign: 'right', borderBottom: '1px solid #E2E8F0', py: 1.5 }}>₹{Math.round(marketDecisionResult.demandCharge).toLocaleString('en-IN')}</TableCell>
                       </TableRow>
                     )}
                     {!!marketDecisionResult.electricityDuty && (
                       <TableRow>
-                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>Electricity Duty ({marketDecisionResult.electricityDutyPercent || 5}%)</TableCell>
+                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>
+                          {marketDecisionResult.greenEnergyCess !== undefined
+                            ? 'Electricity Duty (Rs. 0.50/kWh)'
+                            : `Electricity Duty (${marketDecisionResult.electricityDutyPercent || 5}%)`}
+                        </TableCell>
                         <TableCell sx={{ fontWeight: 700, textAlign: 'right', borderBottom: '1px solid #E2E8F0', py: 1.5 }}>₹{Math.round(marketDecisionResult.electricityDuty).toLocaleString('en-IN')}</TableCell>
+                      </TableRow>
+                    )}
+                    {!!marketDecisionResult.greenEnergyCess && (
+                      <TableRow>
+                        <TableCell sx={{ color: '#475569', fontWeight: 600, borderBottom: '1px solid #E2E8F0', py: 1.5 }}>Green Energy Cess (Rs. 0.10/kWh)</TableCell>
+                        <TableCell sx={{ fontWeight: 700, textAlign: 'right', borderBottom: '1px solid #E2E8F0', py: 1.5 }}>₹{Math.round(marketDecisionResult.greenEnergyCess).toLocaleString('en-IN')}</TableCell>
                       </TableRow>
                     )}
                     <TableRow>
