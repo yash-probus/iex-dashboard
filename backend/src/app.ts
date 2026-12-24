@@ -6,6 +6,7 @@ import morgan from 'morgan';
 import { globalErrorHandler } from './middleware/errorHandler';
 import { AppError } from './utils/AppError';
 import { asyncHandler } from './middleware/asyncHandler';
+import { authMiddleware } from './middleware/auth.middleware';
 import prisma from './config/prisma';
 import { CronService } from './services/cron.service';
 
@@ -84,25 +85,25 @@ app.use('/api/auth', authRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/datasets', datasetRouter);
 app.use('/api/upload-history', uploadHistoryRouter);
-app.use('/api/dashboard', dashboardRouter);
-app.use('/api/resource-center', resourceCenterRouter);
+app.use('/api/dashboard', authMiddleware, dashboardRouter);
+app.use('/api/resource-center', authMiddleware, resourceCenterRouter);
 app.use('/api/scraper', scraperRoutes);
-app.use('/api/database', databaseRoutes);
-app.use('/api/logs', apiLogRoutes);
-app.use('/api/market-operations', marketOperationsRoutes);
+app.use('/api/database', authMiddleware, databaseRoutes);
+app.use('/api/logs', authMiddleware, apiLogRoutes);
+app.use('/api/market-operations', authMiddleware, marketOperationsRoutes);
 app.use('/api/savings-calculator', savingsCalculatorRoutes);
 
 app.use('/api/savings-calculator-new', savingsCalculatorNewRoutes);
-app.use('/api/forecast', forecastRoutes);
-app.use('/forecast', forecastRoutes);
+app.use('/api/forecast', authMiddleware, forecastRoutes);
+app.use('/forecast', authMiddleware, forecastRoutes);
 app.use('/api/users', usersRoutes);
-app.use('/api/proposals', proposalRoutes);
-app.use('/api/trader-performance', traderPerformanceRoutes);
-app.use('/api/trader-performance-daily', traderPerformanceDailyRoutes);
-app.use('/api/up-market', upMarketRoutes);
+app.use('/api/proposals', authMiddleware, proposalRoutes);
+app.use('/api/trader-performance', authMiddleware, traderPerformanceRoutes);
+app.use('/api/trader-performance-daily', authMiddleware, traderPerformanceDailyRoutes);
+app.use('/api/up-market', authMiddleware, upMarketRoutes);
 app.use('/api/landing-price-calc', landingPriceCalcRoutes);
-app.use('/api/upsldc-mea', upsldcMeaRoutes);
-app.use('/api/deep-portal', deepPortalRoutes);
+app.use('/api/upsldc-mea', authMiddleware, upsldcMeaRoutes);
+app.use('/api/deep-portal', authMiddleware, deepPortalRoutes);
 
 
 app.get('/health', (req: Request, res: Response) => {
