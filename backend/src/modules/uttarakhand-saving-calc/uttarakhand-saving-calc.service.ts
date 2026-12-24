@@ -1,6 +1,93 @@
 import prisma from '../../config/prisma';
 import { getCache, setCache, invalidateCache } from '../../config/redis';
 
+const UK_ED_RS_PER_KWH = 0.5;
+const UK_GREEN_ENERGY_CESS_RS_PER_KWH = 0.1;
+
+/** Monthly FPPA rates (Rs/kVAh) for Uttarakhand UPCL (Dec–Nov). */
+const UK_FPPA_RATES_RS_PER_KVAH: Record<number, number> = {
+  1: 0.37,
+  2: 0.13,
+  3: 1.23,
+  4: 0.40,
+  5: 1.29,
+  6: 0.85,
+  7: 0.17,
+  8: 0.18,
+  9: 0.87,
+  10: 0.45,
+  11: 0.36,
+  12: 0.35,
+};
+
+/** Resolve UPCL demand charge rate (Rs/kVA) by consumer category or contracted load. */
+export function getUkDemandChargeRate(category: string, contractedLoadKva: number = 0): number {
+  const cat = String(category || '').toLowerCase();
+  if (cat.includes('commercial')) {
+    return cat.includes('sp') || cat.includes('single point') ? 130 : 115;
+  }
+  if (cat.includes('above 1000') || cat.includes('> 1000') || cat.includes('>1000')) {
+    return 480;
+  }
+  if (!cat.includes('upto') && !cat.includes('up to') && contractedLoadKva > 1000) {
+    return 480;
+  }
+  return 410;
+}
+
+/** Resolve UPCL TOD energy rate (Rs/kVAh) from UERC FY2025-26 / FY2026-27 tariff schedules. */
+export function getUkDefaultEnergyRateKvah(
+  year: number,
+  month: number,
+  hour: number,
+  category: string,
+  highLoadFactor: boolean = true
+): number {
+  const isFy2526 = year < 2026 || (year === 2026 && month <= 3);
+  const isWinter = month >= 10 || month <= 3;
+  const isCommercial = String(category || '').toLowerCase().includes('commercial');
+
+  if (isCommercial) {
+    if (isWinter) {
+      if (hour >= 6 && hour < 9) return 10.14;
+      if (hour >= 18 && hour < 22) return 10.14;
+      if (isFy2526) {
+        if (hour >= 9 && hour < 18) return 7.8;
+        return 5.85;
+      }
+      if (hour >= 9 && hour < 17) return 6.045;
+      return 7.8;
+    }
+    if (hour >= 7 && hour < 18) return 7.8;
+    if (hour >= 18 && hour < 23) return 10.14;
+    return 5.85;
+  }
+
+  // Industrial (RTS-5)
+  if (isFy2526) {
+    if (isWinter) {
+      if (hour >= 6 && hour < 9) return 8.91;
+      if (hour >= 9 && hour < 18) return highLoadFactor ? 6.85 : 6.45;
+      if (hour >= 18 && hour < 22) return 8.91;
+      return highLoadFactor ? 5.14 : 4.84;
+    }
+    if (hour >= 7 && hour < 18) return highLoadFactor ? 6.85 : 6.45;
+    if (hour >= 18 && hour < 23) return 8.91;
+    return highLoadFactor ? 5.14 : 4.84;
+  }
+
+  // FY2026-27
+  if (isWinter) {
+    if (hour >= 6 && hour < 9) return highLoadFactor ? 8.58 : 8.91;
+    if (hour >= 9 && hour < 17) return highLoadFactor ? 5.12 : 5.31;
+    if (hour >= 18 && hour < 22) return highLoadFactor ? 8.58 : 8.91;
+    return highLoadFactor ? 6.6 : 6.85;
+  }
+  if (hour >= 9 && hour < 17) return highLoadFactor ? 5.12 : 5.31;
+  if (hour >= 18 && hour < 23) return highLoadFactor ? 8.58 : 8.91;
+  return highLoadFactor ? 6.6 : 6.85;
+}
+
 export function getFlooredMaxEnergyPerSlot(sanctionedLoadKw: any, powerFactor: any = 0.99): number {
   const pf = Number(powerFactor) || 0.99;
   const load = (sanctionedLoadKw && typeof sanctionedLoadKw.toNumber === 'function') 
@@ -23,13 +110,14 @@ export class UttarakhandSavingCalcService {
     voltageLevel?: string;
     monthStr?: string;
   }) {
-    let fppaChargePercent = 10.0;
-    let demandChargeKwRate = 250.0;
-    let electricityDutyPercent = 7.5;
+    const pf = 0.99;
+    let fppaChargePercent = UK_FPPA_RATES_RS_PER_KVAH[new Date().getMonth() + 1] ?? 0;
+    let demandChargeKwRate = getUkDemandChargeRate(params.consumerCategory || '');
+    let electricityDutyPercent = UK_ED_RS_PER_KWH;
 
     try {
       if (params.stateCode) {
-        let parsedCategory = params.consumerCategory || 'Industrial';
+        let parsedCategory = params.consumerCategory || 'HT Industries (above 75 kW/88kVA & upto 1000 kVA)';
         let parsedSubCategory = undefined;
         if (parsedCategory.includes(' | ')) {
           const parts = parsedCategory.split(' | ');
@@ -60,6 +148,11 @@ export class UttarakhandSavingCalcService {
         const stateFormats = [stateName, stateName.toUpperCase(), stateName.toUpperCase().replace(/\s+/g, '_'), stateName.charAt(0).toUpperCase() + stateName.slice(1).toLowerCase()];
 
         const today = new Date();
+        const calMonth = params.monthStr
+          ? parseInt(params.monthStr.split('-')[1], 10)
+          : today.getMonth() + 1;
+        fppaChargePercent = UK_FPPA_RATES_RS_PER_KVAH[calMonth] ?? fppaChargePercent;
+
         const yyyymmMonth = params.monthStr 
           ? parseInt(params.monthStr.replace('-', ''), 10) 
           : today.getFullYear() * 100 + (today.getMonth() + 1);
@@ -77,7 +170,7 @@ export class UttarakhandSavingCalcService {
         if (!fppaData) {
           fppaData = fppaDataList.find((f: any) => !f.discom || f.discom === '');
         }
-        if (fppaData && fppaData.fppaChargePercent) {
+        if (fppaData && fppaData.fppaChargePercent && Number(fppaData.fppaChargePercent) > 0) {
           fppaChargePercent = Number(fppaData.fppaChargePercent);
         }
 
@@ -102,7 +195,9 @@ export class UttarakhandSavingCalcService {
     return {
       fppaChargePercent,
       demandChargeKwRate,
-      electricityDutyPercent
+      electricityDutyPercent,
+      greenEnergyCessRate: UK_GREEN_ENERGY_CESS_RS_PER_KWH,
+      pf
     };
   }
 
@@ -167,7 +262,7 @@ export class UttarakhandSavingCalcService {
           address: data.address,
           sanctionedLoadKw: data.sanctionedLoadKw,
           stateCode: 'UK',
-          discom: 'UPCL',
+          discom: data.discom || 'UPCL',
           consumerCategory: data.consumerCategory,
           voltageLevel: data.voltageLevel,
           proltMargin: data.proltMargin,
@@ -252,7 +347,7 @@ export class UttarakhandSavingCalcService {
           address: data.address,
           sanctionedLoadKw: data.sanctionedLoadKw,
           stateCode: 'UK',
-          discom: 'UPCL',
+          discom: data.discom || 'UPCL',
           consumerCategory: data.consumerCategory,
           voltageLevel: data.voltageLevel,
           proltMargin: data.proltMargin,
@@ -1501,22 +1596,7 @@ export class UttarakhandSavingCalcService {
     const nldcSchedulingFees = Number(iexFees?.nldcSchedulingFees || 0);
     const sldcSchedulingFees = Number(iexFees?.sldcSchedulingFees || 0);
 
-    if (!ctuCharges) {
-      throw new Error(`CTU Charges not found for month ${month}`);
-    }
-    if (!stateCharges) {
-      throw new Error(`State Charges not found for state ${stateCode}, category ${category}, voltage ${voltageLevel}, date ${startStr}`);
-    }
-
-    if (ctuCharges.ctu_charges_rs_per_kwh == null) throw new Error('CTU Charges value is missing.');
-    if (stateCharges.stuCharges == null) throw new Error('STU Charges value is missing.');
-    if (stateCharges.distributionWheelingCharges == null) throw new Error('Distribution/Wheeling Charges value is missing.');
-    if (stateCharges.crossSubsidy == null) throw new Error('Cross Subsidy value is missing.');
-    if (stateCharges.additionalCharge == null) throw new Error('Additional Surcharge value is missing.');
-    if (stateCharges.stuLossPercent == null) throw new Error('STU Loss Percent value is missing.');
-    if (stateCharges.wheelingLossPercent == null) throw new Error('Wheeling Loss Percent value is missing.');
-
-    // Fetch FPPA percent (using current month for simulation accuracy)
+    // Fetch FPPA rate (Rs/kVAh): prefer DB override if present, else UPCL monthly table
     const fppaDataList = await prisma.fppaCharges.findMany({
       where: {
         state: { in: stateFormats },
@@ -1530,15 +1610,18 @@ export class UttarakhandSavingCalcService {
     if (!fppaData && fppaDataList.length > 0) {
       fppaData = fppaDataList[0];
     }
-    const fppaPercent = fppaData?.fppaChargePercent ? Number(fppaData.fppaChargePercent) : 0;
+    const fppaRatePerKvah = (fppaData?.fppaChargePercent && Number(fppaData.fppaChargePercent) > 0)
+      ? Number(fppaData.fppaChargePercent)
+      : (UK_FPPA_RATES_RS_PER_KVAH[month] ?? 0);
+    const fppaPercent = fppaRatePerKvah;
 
-    const ctuCharge = Number(ctuCharges.ctu_charges_rs_per_kwh);
-    const stuCharge = Number(stateCharges.stuCharges);
-    const wheelingCharge = Number(stateCharges.distributionWheelingCharges);
-    const crossSubsidy = Number(stateCharges.crossSubsidy);
-    const additionalSurcharge = Number(stateCharges.additionalCharge);
-    const stuLoss = Number(stateCharges.stuLossPercent);
-    const wheelingLoss = Number(stateCharges.wheelingLossPercent);
+    const ctuCharge = ctuCharges?.ctu_charges_rs_per_kwh != null ? Number(ctuCharges.ctu_charges_rs_per_kwh) : 0;
+    const stuCharge = stateCharges?.stuCharges != null ? Number(stateCharges.stuCharges) : 0;
+    const wheelingCharge = stateCharges?.distributionWheelingCharges != null ? Number(stateCharges.distributionWheelingCharges) : 0;
+    const crossSubsidy = stateCharges?.crossSubsidy != null ? Number(stateCharges.crossSubsidy) : 0;
+    const additionalSurcharge = stateCharges?.additionalCharge != null ? Number(stateCharges.additionalCharge) : 0;
+    const stuLoss = stateCharges?.stuLossPercent != null ? Number(stateCharges.stuLossPercent) : 0;
+    const wheelingLoss = stateCharges?.wheelingLossPercent != null ? Number(stateCharges.wheelingLossPercent) : 0;
 
     console.log('[Charge Values Debug] crossSubsidy from DB:', crossSubsidy);
     console.log('[Charge Values Debug] stuCharge from DB:', stuCharge);
@@ -1715,17 +1798,19 @@ export class UttarakhandSavingCalcService {
             ? `${matched.todStartTime}-${matched.todEndTime}`.toUpperCase()
             : 'FLAT';
         }
+      } else {
+        const pf = Number(entry.powerFactor) || 0.99;
+        const slotMonth = deliveryDate.getMonth() + 1;
+        const slotYear = deliveryDate.getFullYear();
+        discomBase = getUkDefaultEnergyRateKvah(slotYear, slotMonth, hour, category, true) / pf;
+        matchedTariffName = 'NORMAL';
       }
 
-      const discomLandingWithFppa = discomBase * (1 + fppaPercent / 100);
-      const discomLandingWithCharges = globalApplyED
-        ? discomLandingWithFppa * (1 + globalEDPercent / 100)
-        : discomLandingWithFppa;
-      let discomLanding = discomLandingWithCharges;
-      
-      if (isNpcl) {
-        discomLanding = discomLanding * 0.90 * 0.99;
-      }
+      const ukPf = Number(entry.powerFactor) || 0.99;
+      const discomBaseRate = discomBase;
+      const fppaPerKwh = ukPf > 0 ? (fppaRatePerKvah / ukPf) : fppaRatePerKvah;
+      const edPerKwh = globalApplyED ? UK_ED_RS_PER_KWH : 0;
+      const discomLanding = discomBaseRate + fppaPerKwh + edPerKwh + UK_GREEN_ENERGY_CESS_RS_PER_KWH;
 
       const shouldBuyFromMarket = bestMarketLanding > 0 && bestMarketLanding < discomLanding;
 
@@ -1738,6 +1823,7 @@ export class UttarakhandSavingCalcService {
         damLanding, rtmLanding, gdamLanding,
         bestMarketLanding,
         marketSource,
+        discomBaseRate,
         discomLanding,
         shouldBuyFromMarket,
         savingsPerKwh: discomLanding - bestMarketLanding,
@@ -1942,16 +2028,23 @@ export class UttarakhandSavingCalcService {
     // This avoids dilution errors from uneven market slot counts.
 
     // === PASS 1: Allocate Market Energy per TOD Slab (Forward Banking) ===
-    let peakDemand = entry.billedDemandKv ? Number(entry.billedDemandKv) : 0;
-    if (peakDemand === 0) {
+    let actualPeakDemand = entry.billedDemandKv ? Number(entry.billedDemandKv) : 0;
+    if (actualPeakDemand === 0) {
       Object.keys(monthConsumptions).forEach(k => {
         if (k.toLowerCase().includes('peak demand') || k.toLowerCase().includes('peakdemand') || k.toLowerCase().includes('sanctioned')) {
-          peakDemand = Math.max(peakDemand, Number(monthConsumptions[k]) || 0);
+          actualPeakDemand = Math.max(actualPeakDemand, Number(monthConsumptions[k]) || 0);
         }
       });
     }
 
-    const demandChargeRate = stateCharges ? Number(stateCharges.demandFixedChargeKvaPerMonthRs || 0) : 0;
+    const globalPfForDemand = Number(entry.powerFactor) || 0.99;
+    const contractedLoadKva = globalPfForDemand > 0 ? (sanctionedLoad / globalPfForDemand) : sanctionedLoad;
+    // UERC RTS-5 Rule 14: billable demand = max(actual max demand, 75% of contracted load)
+    const peakDemand = Math.max(actualPeakDemand, 0.75 * contractedLoadKva);
+
+    const demandChargeRate = stateCharges?.demandFixedChargeKvaPerMonthRs
+      ? Number(stateCharges.demandFixedChargeKvaPerMonthRs)
+      : getUkDemandChargeRate(category, contractedLoadKva);
     const demandCharge = peakDemand * demandChargeRate;
     const slotsByTod: Record<string, typeof slotsData> = {};
 
@@ -2178,6 +2271,8 @@ export class UttarakhandSavingCalcService {
     let totalDemandAndFixedChargesApplied = 0;
     let totalFppaCharge = 0;
     let totalFppaChargeAfterOA = 0;
+    let totalGreenEnergyCess = 0;
+    let totalGreenEnergyCessAfterOA = 0;
 
     let globalCssCharge = 0;
     let globalRpoCharge = 0;
@@ -2250,7 +2345,7 @@ export class UttarakhandSavingCalcService {
         consumerBusUnits += ((s as any).consumedMarketEnergy || 0);
       });
 
-      const slabDiscomRate = slotsInGroup[0]?.discomLanding ?? 0;
+      const slabDiscomRate = (slotsInGroup[0] as any)?.discomBaseRate ?? slotsInGroup[0]?.discomLanding ?? 0;
       const safeGroupKey = String(groupKey || '').trim() || 'UNMAPPED';
       const marketSlots = slotsInGroup.filter(s => ((s as any).marketEnergy || 0) > 0);
 
@@ -2259,43 +2354,49 @@ export class UttarakhandSavingCalcService {
       const slabDemandCharge = demandCharge * slabFraction;
       const slabEnergyBill = slabConsumption * slabDiscomRate;
 
-      const getDiscountedDemandCharge = (dc: number) => {
-        return entry.discom === 'NPCL' ? dc * 0.90 * 0.99 : dc;
-      };
-
-      const demandChargeDiscounted = getDiscountedDemandCharge(slabDemandCharge);
+      const demandChargeDiscounted = slabDemandCharge;
       totalDemandAndFixedChargesApplied += demandChargeDiscounted;
 
-      // Explicit FPPA Calculation
-      const slabFppaCharge = (slabEnergyBill + demandChargeDiscounted) * (fppaPercent / 100);
+      // Uttarakhand UPCL:
+      // E) FPPCA Surcharge = Total kVAh consumed * monthly FPPA rate (Rs/kVAh)
+      const slabKvah = globalPf > 0 ? (slabConsumption / globalPf) : slabConsumption;
+      const slabFppaCharge = slabKvah * fppaRatePerKvah;
       totalFppaCharge += slabFppaCharge;
 
-      const discountedSlabBill = slabEnergyBill + demandChargeDiscounted + slabFppaCharge;
       totalBaselineEnergyCharges += slabEnergyBill;
-      
+
       const edKey = Object.keys(monthConsumptions).find(k => k.toLowerCase() === 'electricity duty' || k.toLowerCase() === 'apply electricity duty');
       let applyED = globalApplyED;
       if (edKey && monthConsumptions[edKey] !== undefined && monthConsumptions[edKey] !== null) {
         applyED = String(monthConsumptions[edKey]).trim().toLowerCase() !== 'no' && String(monthConsumptions[edKey]).trim().toLowerCase() !== 'false';
       }
 
-      const edRate = globalEDPercent / 100;
-      const slabED = applyED ? discountedSlabBill * edRate : 0;
+      // C) Electricity Duty = Total kWh consumed * 0.50 Rs/kWh (flat rate, not %)
+      const slabED = applyED ? slabConsumption * UK_ED_RS_PER_KWH : 0;
       totalElectricityDuty += slabED;
 
-      const slabTotalDiscomBill = discountedSlabBill + slabED;
+      // D) Green Energy Cess = Total kWh consumed * 0.10 Rs/kWh
+      const slabGreenEnergyCess = slabConsumption * UK_GREEN_ENERGY_CESS_RS_PER_KWH;
+      totalGreenEnergyCess += slabGreenEnergyCess;
+
+      // Total UPCL Bill = A + B + C + D + E
+      const slabTotalDiscomBill = demandChargeDiscounted + slabEnergyBill + slabED + slabGreenEnergyCess + slabFppaCharge;
       totalBaselineCost += slabTotalDiscomBill;
 
       const proltEnergyBill = discomEnergy * slabDiscomRate;
       totalDiscomEnergyChargesAfterOA += proltEnergyBill;
-      
-      const slabFppaChargeAfterOA = (proltEnergyBill + demandChargeDiscounted) * (fppaPercent / 100);
+
+      const discomEnergyKvah = globalPf > 0 ? (discomEnergy / globalPf) : discomEnergy;
+      const slabFppaChargeAfterOA = discomEnergyKvah * fppaRatePerKvah;
       totalFppaChargeAfterOA += slabFppaChargeAfterOA;
 
-      const discountedProltBill = proltEnergyBill + demandChargeDiscounted + slabFppaChargeAfterOA;
-      const slabEDAfterOA = applyED ? discountedProltBill * edRate : 0;
+      const slabEDAfterOA = applyED ? discomEnergy * UK_ED_RS_PER_KWH : 0;
       totalElectricityDutyAfterOA += slabEDAfterOA;
-      const proltDiscomBillTotal = discountedProltBill + slabEDAfterOA;
+
+      const slabGreenEnergyCessAfterOA = discomEnergy * UK_GREEN_ENERGY_CESS_RS_PER_KWH;
+      totalGreenEnergyCessAfterOA += slabGreenEnergyCessAfterOA;
+
+      const proltDiscomBillTotal = demandChargeDiscounted + proltEnergyBill + slabEDAfterOA + slabGreenEnergyCessAfterOA + slabFppaChargeAfterOA;
       totalDiscomAfterProlt += proltDiscomBillTotal;
 
       const nonGdamMarketEnergy = marketSlots.filter(s => s.marketSource !== 'GDAM').reduce((sum, s: any) => sum + (s.marketEnergy || 0), 0);
@@ -2399,6 +2500,8 @@ export class UttarakhandSavingCalcService {
       grossSavings,
       demandCharge,
       electricityDuty: totalElectricityDuty,
+      greenEnergyCess: totalGreenEnergyCess,
+      greenEnergyCessAfterOA: totalGreenEnergyCessAfterOA,
       arrearAmount: monthArrear,
       currentLpsc: monthLpsc,
       miscellaneousCharges: monthMisc,

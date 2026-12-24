@@ -456,7 +456,9 @@ export class UttarakhandSavingCalcExportService {
       sheet.addRow(['Demand & Fixed Charges', baseDemandCharges]);
     }
     
-    sheet.addRow(['Electricity Duty', Math.round(result.electricityDuty || 0)]);
+    sheet.addRow(['Electricity Duty (Rs. 0.50/kWh)', Math.round(result.electricityDuty || 0)]);
+    const greenCess = (result as any).greenEnergyCess || 0;
+    if (greenCess !== 0) sheet.addRow(['Green Energy Cess (Rs. 0.10/kWh)', Math.round(greenCess)]);
     if (misc !== 0) {
       const miscRow = sheet.addRow(['Miscellaneous Charges', Math.round(misc)]);
       rowMapping['miscellaneousChargesRow'] = miscRow.number;
@@ -467,7 +469,7 @@ export class UttarakhandSavingCalcExportService {
     const hasExplicitFppa = ((result as any).fppaCharge !== undefined || (result as any).fppaSurcharge !== undefined);
     let correctBaseEnergy = (result as any).pureEnergyCost || (result as any).baselineEnergyCharges || result.totalBaselineCost || 0;
     let correctFppa = (result as any).fppaCharge || (result as any).fppaSurcharge || 0;
-    const totalBaselineWithMisc = correctBaseEnergy + correctFppa + (isNpcl ? demandCharges : (result.demandCharge || 0)) + (result.electricityDuty || 0) + arrear + lpsc + misc;
+    const totalBaselineWithMisc = correctBaseEnergy + correctFppa + (isNpcl ? demandCharges : (result.demandCharge || 0)) + (result.electricityDuty || 0) + greenCess + arrear + lpsc + misc;
     const baseTotalRow = sheet.addRow(['Total DISCOM Baseline Bill', Math.round(totalBaselineWithMisc)]);
     baseTotalRow.font = { bold: true };
     baseTotalRow.eachCell(c => c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEF' } });
@@ -517,7 +519,9 @@ export class UttarakhandSavingCalcExportService {
       sheet.addRow(['Demand & Fixed Charges', baseDemandChargesAfterOA]);
     }
     
-    sheet.addRow(['Electricity Duty', Math.round(electricityDutyAfterOA)]);
+    sheet.addRow(['Electricity Duty (Rs. 0.50/kWh)', Math.round(electricityDutyAfterOA)]);
+    const greenCessAfterOA = (result as any).greenEnergyCessAfterOA || 0;
+    if (greenCessAfterOA !== 0) sheet.addRow(['Green Energy Cess (Rs. 0.10/kWh)', Math.round(greenCessAfterOA)]);
     if (misc > 0) sheet.addRow(['Miscellaneous Charges', Math.round(misc)]);
     if (arrear > 0) sheet.addRow(['Arrear Amount', Math.round(arrear)]);
     if (lpsc > 0) sheet.addRow(['Current LPSC', Math.round(lpsc)]);
@@ -525,7 +529,7 @@ export class UttarakhandSavingCalcExportService {
     let correctFppaAfterOA = (result as any).fppaChargeAfterOA || 0;
     let correctEnergyAfterOA = energyChargesAfterOA;
     
-    const totalDiscomAfterOAWithMisc = (correctEnergyAfterOA + correctFppaAfterOA + (isNpcl ? demandCharges : (result.demandCharge || 0)) + electricityDutyAfterOA + misc) + arrear + lpsc;
+    const totalDiscomAfterOAWithMisc = (correctEnergyAfterOA + correctFppaAfterOA + (isNpcl ? demandCharges : (result.demandCharge || 0)) + electricityDutyAfterOA + greenCessAfterOA + misc) + arrear + lpsc;
     const afterTotalRow = sheet.addRow(['Total DISCOM Bill After Open Access', Math.round(totalDiscomAfterOAWithMisc)]);
     afterTotalRow.font = { bold: true };
     afterTotalRow.eachCell(c => c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFEFEF' } });

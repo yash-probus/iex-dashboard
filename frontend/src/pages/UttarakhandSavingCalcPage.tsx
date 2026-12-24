@@ -257,21 +257,15 @@ const STATE_DISCOM_MASTER: Record<string, { name: string; discoms: { code: strin
 };
 
 const CATEGORY_OPTIONS = [
-  'Industrial',
-  'Commercial',
-  'HV-1',
-  'HV-2',
-  'HV-1 A',
-  'HV-1 B',
-  'LMV-11'
+  'HT Industries (above 75 kW/88kVA & upto 1000 kVA)',
+  'HT Industries (above 1000 kVA)'
 ];
 
 const VOLTAGE_OPTIONS = [
   '11 kV',
   '33 kV',
   '66 kV',
-  '132 kV',
-  '220 kV'
+  '132 kV'
 ];
 
 interface MonthTodData {
@@ -415,7 +409,7 @@ export default function UttarakhandSavingCalcPage() {
   const [sanctionedLoadKva, setSanctionedLoadKva] = useState('');
   const [stateCode, setStateCode] = useState('UK');
   const [discom, setDiscom] = useState('UPCL');
-  const [consumerCategory, setConsumerCategory] = useState('Industrial');
+  const [consumerCategory, setConsumerCategory] = useState('HT Industries (above 75 kW/88kVA & upto 1000 kVA)');
   const [voltageLevel, setVoltageLevel] = useState('11 kV');
 
   // Margins & Fees Fields
@@ -458,11 +452,10 @@ export default function UttarakhandSavingCalcPage() {
   }, []);
 
   const categoryOptions = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(CATEGORY_OPTIONS);
     apiTariffs.forEach((row: any) => {
-      const matchState = !stateCode ||
-        row.state?.toLowerCase() === stateCode.trim().toLowerCase() ||
-        (stateCode === 'UK' && row.state?.toLowerCase() === 'uttarakhand');
+      const rowState = row.state?.trim().toLowerCase();
+      const matchState = rowState === 'uk' || rowState === 'uttarakhand';
       if (matchState && row.consumerCategory) {
         const sub = row.subCategory && row.subCategory.trim();
         if (sub && sub !== '-' && sub !== '') {
@@ -473,12 +466,8 @@ export default function UttarakhandSavingCalcPage() {
       }
     });
 
-    if (set.size === 0) {
-      CATEGORY_OPTIONS.forEach(cat => set.add(cat));
-    }
-
     return Array.from(set);
-  }, [apiTariffs, stateCode]);
+  }, [apiTariffs]);
 
   useEffect(() => {
     if (categoryOptions.length > 0 && !categoryOptions.includes(consumerCategory)) {
@@ -501,22 +490,27 @@ export default function UttarakhandSavingCalcPage() {
 
   const discomOptions = useMemo(() => {
     const list: { code: string; name: string }[] = [];
-    if (STATE_DISCOM_MASTER[stateCode]) {
-      list.push(...STATE_DISCOM_MASTER[stateCode].discoms);
+    if (STATE_DISCOM_MASTER['UK']) {
+      list.push(...STATE_DISCOM_MASTER['UK'].discoms);
     }
-    apiDiscoms.filter(d => d.stateCode === stateCode).forEach(d => {
-      const codeName = d.discom || d.code || d.legalName;
-      if (codeName && !list.some(x => x.code === codeName)) {
-        list.push({ code: codeName, name: d.legalName || codeName });
-      }
-    });
+    apiDiscoms
+      .filter(d => {
+        const sc = String(d.stateCode || '').trim().toLowerCase();
+        return sc === 'uk' || sc === 'uttarakhand';
+      })
+      .forEach(d => {
+        const codeName = d.discom || d.code || d.legalName;
+        if (codeName && !list.some(x => x.code === codeName)) {
+          list.push({ code: codeName, name: d.legalName || codeName });
+        }
+      });
 
     if (discom && !list.some(x => x.code === discom)) {
       list.push({ code: discom, name: discom });
     }
 
     return list;
-  }, [stateCode, discom, apiDiscoms]);
+  }, [discom, apiDiscoms]);
 
   // Custom TOD Consumptions & Billed Dates per Month
   const [todConsumptions, setTodConsumptions] = useState<Record<string, MonthTodData>>({
@@ -595,7 +589,7 @@ export default function UttarakhandSavingCalcPage() {
     setSanctionedLoadKva('1111.11');
     setStateCode('UK');
     setDiscom('UPCL');
-    setConsumerCategory(categoryOptions[0] || 'HV-2 | Urban Schedule (Large & Heavy Power)');
+    setConsumerCategory(categoryOptions[0] || 'HT Industries (above 75 kW/88kVA & upto 1000 kVA)');
     setVoltageLevel('11 kV');
     setProltMargin('15');
     setTraderMargin('0.02');
@@ -646,8 +640,8 @@ export default function UttarakhandSavingCalcPage() {
     setSanctionedLoadKva(kwVal && !isNaN(Number(kwVal)) ? (Number(kwVal) / pf).toFixed(2).replace(/\.00$/, '') : '');
 
     setStateCode('UK');
-    setDiscom('UPCL');
-    setConsumerCategory(entry.consumerCategory || 'Industrial');
+    setDiscom(entry.discom || 'UPCL');
+    setConsumerCategory(entry.consumerCategory || 'HT Industries (above 75 kW/88kVA & upto 1000 kVA)');
     setVoltageLevel(entry.voltageLevel || '11 kV');
     setProltMargin(entry.proltMargin !== undefined && entry.proltMargin !== null 
       ? (Number(entry.proltMargin) <= 1 && Number(entry.proltMargin) > 0 ? String(Number(entry.proltMargin) * 100) : String(entry.proltMargin)) 
@@ -1387,10 +1381,9 @@ export default function UttarakhandSavingCalcPage() {
                     select
                     label="DISCOM *"
                     value={discom}
-                    disabled
+                    onChange={(e) => setDiscom(e.target.value)}
                     fullWidth
                     size="small"
-                    helperText="Locked to UPCL"
                   >
                     {discomOptions.map((d) => (
                       <MenuItem key={d.code} value={d.code}>
