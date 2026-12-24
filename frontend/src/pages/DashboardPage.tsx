@@ -81,6 +81,14 @@ const MODULES = [
     color: '#3B82F6'
   },
   {
+    key: 'uttarakhand-saving-calc',
+    title: 'Uttarakhand Saving Calc',
+    description: 'Calculate Open Access savings for Uttarakhand (UPCL) with custom TOD slots and commercial proposals.',
+    path: '/uttarakhand-saving-calc',
+    icon: <CalculateIcon sx={{ fontSize: 24 }} />,
+    color: '#0D9488'
+  },
+  {
     key: 'forecast',
     title: 'Forecast Analytics',
     description: 'Forecast clearing prices for DAM, RTM, GDAM, and load curves for consumers and national grids.',

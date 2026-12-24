@@ -63,6 +63,7 @@ import marketOperationsRoutes from './modules/market-operations/market-operation
 import savingsCalculatorRoutes from './modules/savings-calculator/savings-calculator.routes';
 
 import savingsCalculatorNewRoutes from './modules/savings-calculator-new/savings-calculator-new.routes';
+import uttarakhandSavingCalcRoutes from './modules/uttarakhand-saving-calc/uttarakhand-saving-calc.routes';
 import forecastRoutes from './modules/forecast/forecast.routes';
 import usersRoutes from './modules/users/users.routes';
 import proposalRoutes from './modules/proposal/proposal.routes';
@@ -94,6 +95,7 @@ app.use('/api/market-operations', authMiddleware, marketOperationsRoutes);
 app.use('/api/savings-calculator', savingsCalculatorRoutes);
 
 app.use('/api/savings-calculator-new', savingsCalculatorNewRoutes);
+app.use('/api/uttarakhand-saving-calc', authMiddleware, uttarakhandSavingCalcRoutes);
 app.use('/api/forecast', authMiddleware, forecastRoutes);
 app.use('/forecast', authMiddleware, forecastRoutes);
 app.use('/api/users', usersRoutes);

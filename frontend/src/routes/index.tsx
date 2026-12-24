@@ -41,6 +41,8 @@ const SavingsCalculatorViewPage = lazy(() => import('../pages/SavingsCalculatorV
 const SavingsCalculatorAnalysisPage = lazy(() => import('../pages/SavingsCalculatorAnalysisPage'));
 const SavingsCalculatorNewPage = lazy(() => import('../pages/SavingsCalculatorNewPage'));
 const SavingsCalculatorNewAnalysisPage = lazy(() => import('../pages/SavingsCalculatorNewAnalysisPage'));
+const UttarakhandSavingCalcPage = lazy(() => import('../pages/UttarakhandSavingCalcPage'));
+const UttarakhandSavingCalcAnalysisPage = lazy(() => import('../pages/UttarakhandSavingCalcAnalysisPage'));
 
 const TraderPerformanceDashboardPage = lazy(() => import('../pages/TraderPerformanceDashboardPage'));
 const ForecastPage = lazy(() => import('../pages/ForecastPage'));
@@ -71,6 +73,8 @@ export default function AppRoutes() {
 
             <Route path="savings-calculator-new" element={<SavingsCalculatorNewPage />} />
             <Route path="savings-calculator-new/:id/analysis" element={<SavingsCalculatorNewAnalysisPage />} />
+            <Route path="uttarakhand-saving-calc" element={<UttarakhandSavingCalcPage />} />
+            <Route path="uttarakhand-saving-calc/:id/analysis" element={<UttarakhandSavingCalcAnalysisPage />} />
             <Route path="landing-price-calc" element={<LandingPriceCalcPage />} />
 
             <Route path="trader-performance" element={<TraderPerformancePage />} />
