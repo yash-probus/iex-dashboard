@@ -398,16 +398,6 @@ export class VidyutPravahScraper {
       });
     }
 
-    if (records.length > 0) {
-      await prisma.stateDemandData.createMany({
-        data: records,
-        skipDuplicates: true
-      });
-      console.log(`[ScraperService] Inserted ${records.length} state records.`);
-
-      // Dispatch to webhook receivers
-      const { WebhookDispatcher } = require('../utils/webhook-dispatcher');
-      await WebhookDispatcher.dispatch('state-demand', { records });
-    }
+    return;
   }
 }

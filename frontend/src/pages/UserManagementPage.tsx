@@ -16,7 +16,6 @@ import { toast } from 'sonner';
 import { UserPlus, Users, Edit2, Trash2, Mail, Shield, Calendar, UserCog } from 'lucide-react';
 
 const AVAILABLE_MODULES = [
-  { id: 'database', label: 'Demand & Generation Data' },
   { id: 'markets', label: 'IEX Market' },
   { id: 'resource-center', label: 'Resource Center' },
   { id: 'market-operations', label: 'Market Operations' },

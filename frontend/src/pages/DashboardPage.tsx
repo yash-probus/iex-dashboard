@@ -17,14 +17,6 @@ import { useAuth } from '../contexts/AuthContext';
 
 const MODULES = [
   {
-    key: 'database',
-    title: 'Demand & Generation Data',
-    description: 'Access centralized repositories for nationwide and state-level power demand, plus historical weather data.',
-    path: '/database',
-    icon: <StorageIcon sx={{ fontSize: 24 }} />,
-    color: '#9C27B0'
-  },
-  {
     key: 'markets',
     title: 'IEX Market',
     description: 'Explore Day Ahead, Green Day Ahead, and Real Time Market analytics with precise interval data.',

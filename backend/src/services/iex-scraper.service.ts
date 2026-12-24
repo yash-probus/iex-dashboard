@@ -71,12 +71,7 @@ export class IexScraperService {
   async fetchMarketData(market: MarketType, dateString: string) {
     console.log(`[IEX Scraper] Starting scrape for ${market} on ${dateString}`);
     
-    // Fetch unique states from DB
-    const cityStates = await prisma.cityStateData.findMany({
-      select: { stateName: true },
-      distinct: ['stateName']
-    });
-    const dbStates = cityStates.map(s => s.stateName);
+    const dbStates = Object.values(ZONE_TO_STATES).flatMap(z => z.states);
 
     const browser = await puppeteer.launch({ 
       headless: true,

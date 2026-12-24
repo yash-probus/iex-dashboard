@@ -2,13 +2,10 @@ import cron from 'node-cron';
 import { exec } from 'child_process';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
-import { VidyutPravahScraper } from './scraper.service';
-import { WeatherEngine } from './weather.service';
 import { seedCtuCharges } from '../scripts/seed-ctu';
 import { checkAndSendDailyChargeAlerts } from './email-alert.service';
 
 import { ApiLogService } from '../modules/api-log/api-log.service';
-import { NppAdjustmentService } from '../modules/dataset/npp-adjustment.service';
 import { UpsldcMeaService } from '../modules/upsldc-mea/upsldc-mea.service';
 import { DeepPortalService } from '../modules/deep-portal/deep-portal.service';
 
@@ -95,27 +92,6 @@ export class CronService {
       timezone: "Asia/Kolkata"
     });
     
-    // Run every 5 minutes
-    cron.schedule('*/5 * * * *', async () => {
-      console.log('[Cron] Running 5-minute scheduled tasks');
-      try {
-
-        await VidyutPravahScraper.scrapeStateDemand();
-      } catch (error) {
-        console.error('[Cron] Error in 5-minute schedule:', error);
-      }
-    });
-
-    // Run every hour for Weather Forecast (Hourly)
-    cron.schedule('0 * * * *', async () => {
-      console.log('[Cron] Running hourly weather forecast tasks');
-      try {
-        await WeatherEngine.updateHourlyForecast();
-      } catch (error) {
-        console.error('[Cron] Error in hourly weather forecast schedule:', error);
-      }
-    });
-
     // Run every 30 minutes for RTM Scraper
     cron.schedule('*/30 * * * *', async () => {
       console.log('[Cron] Running half-hourly RTM scraper');
@@ -170,20 +146,6 @@ export class CronService {
       }
     });
 
-    // Run every day at midnight for Weather Historical and Forecast Summaries
-    cron.schedule('0 0 * * *', async () => {
-      console.log('[Cron] Running daily midnight tasks');
-      try {
-        await WeatherEngine.updateDailyHistorical();
-        await WeatherEngine.updateDailyForecastSummary();
-      } catch (error) {
-        console.error('[Cron] Error in daily schedule:', error);
-      }
-    }, {
-      timezone: 'Asia/Kolkata'
-    });
-    
-
     // Run on the 1st of every month at 2:00 AM for CTU Charges
     cron.schedule('0 2 1 * *', async () => {
       console.log('[Cron] Running monthly CTU charges schedule');
@@ -191,27 +153,6 @@ export class CronService {
         await seedCtuCharges();
       } catch (error) {
         console.error('[Cron] Error in monthly CTU schedule:', error);
-      }
-    }, {
-      timezone: 'Asia/Kolkata'
-    });
-
-    // Run every day at 7:00 AM for Forecasting Sync (Demand and Generation)
-    cron.schedule('0 7 * * *', async () => {
-      console.log('[Cron] Running daily Forecasting (Demand & Generation) sync at 7 AM');
-      try {
-        const dateStr = new Date().toISOString().split('T')[0];
-        // Ensure demand and generation data is up to date for the day
-        await VidyutPravahScraper.getNppDemandData(dateStr);
-        await VidyutPravahScraper.getNppGenerationData(dateStr);
-        await NppAdjustmentService.updateAdjustedDemandForDate(dateStr);
-        await NppAdjustmentService.updateAdjustedGenerationForDate(dateStr);
-        
-        // Also ensure hourly forecast is updated
-        await WeatherEngine.updateHourlyForecast();
-        console.log('[Cron] Forecasting sync completed successfully');
-      } catch (error) {
-        console.error('[Cron] Error in daily forecasting sync:', error);
       }
     }, {
       timezone: 'Asia/Kolkata'
@@ -313,64 +254,6 @@ export class CronService {
       }
     }, {
       timezone: 'Asia/Kolkata'
-    });
-
-    // Run every 4 minutes for NPP Data (polls today & yesterday to ensure no missing slots)
-    cron.schedule('*/4 * * * *', async () => {
-      console.log('[Cron] Running 4-minute scheduled tasks');
-      try {
-        const today = new Date();
-        const yesterday = new Date();
-        yesterday.setDate(today.getDate() - 1);
-
-        const targetDates = [
-          today.toISOString().split('T')[0],
-          yesterday.toISOString().split('T')[0]
-        ];
-
-        for (const dateStr of targetDates) {
-          // Real time NPP demand
-          const data = await VidyutPravahScraper.getNppDemandData(dateStr);
-          if (data && data.length > 0) {
-            await prisma.nppRawDemandData.createMany({
-              data: data.map(d => ({
-                date: d.date,
-                timeStr: d.timeStr,
-                demandMet: d.demandMet,
-                dataUpdatedAt: d.dataUpdatedAt,
-                fetchedAt: new Date(),
-              })),
-              skipDuplicates: true
-            });
-            console.log(`[CronService] Polled NPP Demand for ${dateStr} -> ${data.length} records`);
-            await NppAdjustmentService.updateAdjustedDemandForDate(dateStr);
-          }
-          
-          // Real time NPP generation
-          const genData = await VidyutPravahScraper.getNppGenerationData(dateStr);
-          if (genData && genData.length > 0) {
-            await prisma.nppRawGenerationData.createMany({
-              data: genData.map(g => ({
-                date: g.date,
-                timeStr: g.timeStr,
-                thermal: g.thermal,
-                gas: g.gas,
-                nuclear: g.nuclear,
-                hydro: g.hydro,
-                wind: g.wind,
-                solar: g.solar,
-                dataUpdatedAt: g.dataUpdatedAt,
-                fetchedAt: new Date(),
-              })),
-              skipDuplicates: true
-            });
-            console.log(`[CronService] Polled NPP Generation for ${dateStr} -> ${genData.length} records`);
-            await NppAdjustmentService.updateAdjustedGenerationForDate(dateStr);
-          }
-        }
-      } catch (error) {
-        console.error('[Cron] Error in 4-minute schedule:', error);
-      }
     });
 
     // Run every day at 12:05 AM for Market Selection Recommendation Forecast

@@ -1,6 +1,4 @@
 import prisma from '../../config/prisma';
-import { VidyutPravahScraper } from '../../services/scraper.service';
-import { NppAdjustmentService } from '../dataset/npp-adjustment.service';
 import { StarrocksService } from '../../services/starrocks.service';
 
 
@@ -668,32 +666,6 @@ export class ForecastService {
 
     try {
       if (isAllIndia) {
-        // Automatically fetch live NPP demand data for requested dates if actual records are missing or date is today
-        const todayStr = new Date().toISOString().split('T')[0];
-        for (const dateStr of dates) {
-          try {
-            const existingCount = await prisma.nppAdjustedDemandData.count({ where: { date: dateStr } });
-            if (existingCount === 0 || dateStr === todayStr) {
-              const liveData = await VidyutPravahScraper.getNppDemandData(dateStr);
-              if (liveData && liveData.length > 0) {
-                await prisma.nppRawDemandData.createMany({
-                  data: liveData.map(d => ({
-                    date: d.date,
-                    timeStr: d.timeStr,
-                    demandMet: d.demandMet,
-                    dataUpdatedAt: d.dataUpdatedAt,
-                    fetchedAt: new Date(),
-                  })),
-                  skipDuplicates: true
-                });
-                await NppAdjustmentService.updateAdjustedDemandForDate(dateStr);
-              }
-            }
-          } catch (eScrape) {
-            console.error(`[ForecastService] Live NPP demand polling failed for ${dateStr}:`, eScrape);
-          }
-        }
-
         // Build the timestamp range based on dates array (assumed dates are in IST, so we parse properly)
         const startDate = new Date(`${dates[0]}T00:00:00+05:30`);
         const endDate = new Date(`${dates[dates.length - 1]}T23:59:59+05:30`);
@@ -741,9 +713,7 @@ export class ForecastService {
           }
         }
 
-        const actualRecords = await prisma.nppAdjustedDemandData.findMany({
-          where: { date: { in: dates } }
-        }).then(res => res.length > 0 ? res : prisma.nppRawDemandData.findMany({ where: { date: { in: dates } } }));
+        const actualRecords: any[] = [];
 
         const actualMap = new Map<string, number>();
         actualRecords.forEach((a: any) => {
@@ -1221,17 +1191,14 @@ export class ForecastService {
       } catch (e) { return []; }
     } else if (market.toUpperCase() === 'ALL-INDIA') {
       try {
-        const [v2Rows, genRows, actualRows] = await Promise.all([
+        const [v2Rows, genRows] = await Promise.all([
           prisma.forecastAllIndiaDemandV2.findMany({
             select: { timestamp: true },
             distinct: ['timestamp']
           }),
-          prisma.$queryRawUnsafe(`SELECT DISTINCT (forecast_for_timestamp::date)::text as date_str FROM "forecasting"."Generation_forecasting"`) as Promise<any[]>,
-          prisma.nppAdjustedDemandData.findMany({
-            select: { date: true },
-            distinct: ['date']
-          })
+          prisma.$queryRawUnsafe(`SELECT DISTINCT (forecast_for_timestamp::date)::text as date_str FROM "forecasting"."Generation_forecasting"`) as Promise<any[]>
         ]);
+        const actualRows: any[] = [];
         const allDates = new Set<string>();
         v2Rows.forEach(r => {
           const istDate = new Date(r.timestamp.getTime() + (5.5 * 60 * 60 * 1000));
@@ -1268,12 +1235,6 @@ export class ForecastService {
           rows.forEach(r => { if (r.date_str) allDates.add(r.date_str.split('T')[0]); });
         }
 
-        const actualRecords = await prisma.nppAdjustedGenerationData.findMany({
-          select: { date: true },
-          distinct: ['date']
-        });
-        actualRecords.forEach(a => { if (a.date) allDates.add(a.date); });
-
         return Array.from(allDates).sort((a, b) => b.localeCompare(a));
       } catch (e) {
         console.error('[ForecastService] Error fetching NPP dates:', e);
@@ -1291,15 +1252,8 @@ export class ForecastService {
     const intervals: any[] = [];
 
     try {
-      // 1. Fetch actual generation data from NppAdjustedGenerationData
-      const actualRecords = await prisma.nppAdjustedGenerationData.findMany({
-        where: { date: { in: dates } }
-      });
+      const actualRecords: any[] = [];
       const actualMap = new Map<string, number>();
-      actualRecords.forEach((a: any) => {
-        const totalActual = (a.thermal || 0) + (a.gas || 0) + (a.nuclear || 0) + (a.hydro || 0) + (a.wind || 0) + (a.solar || 0);
-        actualMap.set(`${a.date}_${a.timeStr}`, Number(totalActual.toFixed(2)));
-      });
 
       // 2. Fetch forecasted generation data with robust table name & query fallbacks
       let forecastRows: any[] = [];
@@ -1405,88 +1359,6 @@ export class ForecastService {
           firstActualGen = rawFormatted[i].actualGeneration;
         } else if (firstActualGen !== null) {
           rawFormatted[i].actualGeneration = firstActualGen;
-        }
-      }
-
-      if (rawFormatted.length === 0 && actualRecords.length > 0) {
-        // Build intervals from actualRecords if no forecast rows found
-        actualRecords.forEach((a: any) => {
-          const totalActual = (a.thermal || 0) + (a.gas || 0) + (a.nuclear || 0) + (a.hydro || 0) + (a.wind || 0) + (a.solar || 0);
-          const timeStr = a.timeStr || '00:00';
-          const parts = timeStr.split(':');
-          const hNum = parseInt(parts[0], 10) || 0;
-          const mNum = parseInt(parts[1], 10) || 0;
-          const minutes = hNum * 60 + mNum;
-          const intervalNumber = Math.floor(minutes / 15) + 1;
-          const endMinutes = minutes + 15;
-          const endH = String(Math.floor(endMinutes / 60) % 24).padStart(2, '0');
-          const endM = String(endMinutes % 60).padStart(2, '0');
-          const hourStr = String(hNum + 1).padStart(2, '0');
-          const startH = String(hNum).padStart(2, '0');
-          const startM = String(mNum).padStart(2, '0');
-          const timeBlock = `${startH}:${startM} - ${endH}:${endM}`;
-
-          rawFormatted.push({
-            date: a.date,
-            hour: hourStr,
-            timeBlock,
-            intervalNumber,
-            generation: totalActual > 0 ? Number(totalActual.toFixed(2)) : 0,
-            actualGeneration: Number(totalActual.toFixed(2)),
-            confidence: 'N/A',
-            thermal: a.thermal,
-            gas: a.gas,
-            nuclear: a.nuclear,
-            hydro: a.hydro,
-            wind: a.wind,
-            solar: a.solar
-          });
-        });
-      }
-
-      if (rawFormatted.length === 0) {
-        // Ultimate Fallback: Find latest available date in NppAdjustedGenerationData
-        const latestActual = await prisma.nppAdjustedGenerationData.findFirst({
-          orderBy: { date: 'desc' },
-          select: { date: true }
-        });
-        if (latestActual && latestActual.date) {
-          const fallbackRecords = await prisma.nppAdjustedGenerationData.findMany({
-            where: { date: latestActual.date },
-            orderBy: { timeStr: 'asc' }
-          });
-          fallbackRecords.forEach((a: any) => {
-            const totalActual = (a.thermal || 0) + (a.gas || 0) + (a.nuclear || 0) + (a.hydro || 0) + (a.wind || 0) + (a.solar || 0);
-            const timeStr = a.timeStr || '00:00';
-            const parts = timeStr.split(':');
-            const hNum = parseInt(parts[0], 10) || 0;
-            const mNum = parseInt(parts[1], 10) || 0;
-            const minutes = hNum * 60 + mNum;
-            const intervalNumber = Math.floor(minutes / 15) + 1;
-            const endMinutes = minutes + 15;
-            const endH = String(Math.floor(endMinutes / 60) % 24).padStart(2, '0');
-            const endM = String(endMinutes % 60).padStart(2, '0');
-            const hourStr = String(hNum + 1).padStart(2, '0');
-            const startH = String(hNum).padStart(2, '0');
-            const startM = String(mNum).padStart(2, '0');
-            const timeBlock = `${startH}:${startM} - ${endH}:${endM}`;
-
-            rawFormatted.push({
-              date: a.date,
-              hour: hourStr,
-              timeBlock,
-              intervalNumber,
-              generation: totalActual > 0 ? Number(totalActual.toFixed(2)) : 0,
-              actualGeneration: Number(totalActual.toFixed(2)),
-              confidence: 'N/A',
-              thermal: a.thermal,
-              gas: a.gas,
-              nuclear: a.nuclear,
-              hydro: a.hydro,
-              wind: a.wind,
-              solar: a.solar
-            });
-          });
         }
       }
 

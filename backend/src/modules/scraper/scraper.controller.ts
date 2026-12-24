@@ -109,15 +109,6 @@ export const importScrapedData = async (req: Request, res: Response) => {
     }
     
     if (type === 'state-demand') {
-      const { records } = payload;
-      if (records && records.length > 0) {
-        await prisma.stateDemandData.createMany({
-          data: records,
-          skipDuplicates: true
-        });
-        logger.success(`[Webhook Import] Successfully imported ${records.length} state-demand records`);
-        return res.status(200).json({ success: true, count: records.length });
-      }
       return res.status(200).json({ success: true, count: 0 });
     }
 

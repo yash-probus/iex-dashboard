@@ -57,7 +57,6 @@ import { datasetRouter, uploadHistoryRouter } from './modules/dataset/dataset.ro
 import { dashboardRouter } from './modules/dataset/dashboard.routes';
 import { resourceCenterRouter } from './modules/resource-center';
 import scraperRoutes from './modules/scraper/scraper.routes';
-import databaseRoutes from './modules/database/database.routes';
 import apiLogRoutes from './modules/api-log/api-log.routes';
 import marketOperationsRoutes from './modules/market-operations/market-operations.routes';
 import savingsCalculatorRoutes from './modules/savings-calculator/savings-calculator.routes';
@@ -89,7 +88,6 @@ app.use('/api/upload-history', uploadHistoryRouter);
 app.use('/api/dashboard', authMiddleware, dashboardRouter);
 app.use('/api/resource-center', authMiddleware, resourceCenterRouter);
 app.use('/api/scraper', scraperRoutes);
-app.use('/api/database', authMiddleware, databaseRoutes);
 app.use('/api/logs', authMiddleware, apiLogRoutes);
 app.use('/api/market-operations', authMiddleware, marketOperationsRoutes);
 app.use('/api/savings-calculator', savingsCalculatorRoutes);

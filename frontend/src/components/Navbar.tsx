@@ -69,14 +69,6 @@ const RESOURCE_GROUPS = [
   }
 ];
 
-const DATABASE_ROUTES = [
-  { label: 'All India Demand (NPP)', path: '/database/all-india-demand', icon: <TimelineIcon fontSize="small" sx={{ color: '#3B8FF3' }} /> },
-  { label: 'Generation Data (NPP)', path: '/database/generation-data', icon: <ElectricBolt fontSize="small" sx={{ color: '#FF7043' }} /> },
-  { label: 'State Wise Demand (Vidyut Pravah & IEX)', path: '/database/state-wise-demand', icon: <MapIcon fontSize="small" sx={{ color: '#34B1AA' }} /> },
-  { label: 'Weather Data (Open-Meteo)', path: '/database/weather', icon: <CloudIcon fontSize="small" sx={{ color: '#E0B50F' }} /> },
-  { label: 'Holiday Calendar', path: '/database/holiday-calendar', icon: <CalendarIcon fontSize="small" sx={{ color: '#E91E63' }} /> },
-];
-
 const FORECAST_ROUTES = [
   { label: 'DAM Forecast', path: '/forecast/price/dam', icon: <TimelineIcon fontSize="small" sx={{ color: '#8B5CF6' }} /> },
   { label: 'RTM Forecast', path: '/forecast/price/rtm', icon: <TimelineIcon fontSize="small" sx={{ color: '#8B5CF6' }} /> },
@@ -108,10 +100,6 @@ export default function Navbar() {
   const [mobileResourceOpen, setMobileResourceOpen] = useState(false);
   const resourceDropdownRef = useRef<HTMLDivElement>(null);
 
-  const [desktopDatabaseOpen, setDesktopDatabaseOpen] = useState(false);
-  const [mobileDatabaseOpen, setMobileDatabaseOpen] = useState(false);
-  const databaseDropdownRef = useRef<HTMLDivElement>(null);
-
   const [mobileForecastOpen, setMobileForecastOpen] = useState(false);
 
 
@@ -122,9 +110,6 @@ export default function Navbar() {
       }
       if (resourceDropdownRef.current && !resourceDropdownRef.current.contains(event.target as Node)) {
         setDesktopResourceOpen(false);
-      }
-      if (databaseDropdownRef.current && !databaseDropdownRef.current.contains(event.target as Node)) {
-        setDesktopDatabaseOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -157,7 +142,6 @@ export default function Navbar() {
 
   const isMarketsActive = MARKET_ITEMS.some(item => location.pathname.startsWith(item.path));
   const isResourceActive = RESOURCE_ROUTES.some(item => location.pathname.startsWith(item.path));
-  const isDatabaseActive = DATABASE_ROUTES.some(item => location.pathname.startsWith(item.path));
   const isForecastActive = location.pathname.startsWith('/forecast');
 
 
@@ -203,70 +187,6 @@ export default function Navbar() {
             />
           </ListItemButton>
         </ListItem>
-
-        {isAdmin && (
-          <>
-            <ListItem disablePadding>
-              <ListItemButton
-                onClick={() => setMobileDatabaseOpen(!mobileDatabaseOpen)}
-                sx={{
-                  mx: 1,
-                  mb: 1,
-                  ...(isDatabaseActive && {
-                    bgcolor: 'transparent',
-                    '& .MuiListItemText-primary': {
-                      color: 'primary.dark',
-                      fontWeight: 600,
-                    }
-                  })
-                }}
-              >
-                <ListItemText
-                  primary="Database"
-                  primaryTypographyProps={{
-                    fontWeight: isDatabaseActive ? 600 : 400,
-                    sx: {
-                      textDecoration: isDatabaseActive ? 'underline' : 'none',
-                      textDecorationColor: isDatabaseActive ? 'primary.dark' : 'transparent',
-                      textDecorationThickness: '2px',
-                      textUnderlineOffset: '6px'
-                    }
-                  }}
-                />
-                {mobileDatabaseOpen ? <ExpandLess /> : <ExpandMore />}
-              </ListItemButton>
-            </ListItem>
-            
-            <Collapse in={mobileDatabaseOpen} timeout="auto" unmountOnExit>
-              <List component="div" disablePadding>
-                {DATABASE_ROUTES.map((item) => (
-                  <ListItemButton 
-                    key={item.path}
-                    onClick={() => { navigate(item.path); setMobileOpen(false); }}
-                    sx={{ 
-                      pl: 4, 
-                      mx: 1,
-                      mb: 0.5,
-                      borderRadius: 1,
-                      bgcolor: isActive(item.path) ? alpha(theme.palette.primary.main, 0.08) : 'transparent',
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', mr: 1.5 }}>
-                      {item.icon}
-                    </Box>
-                    <ListItemText 
-                      primary={item.label} 
-                      primaryTypographyProps={{ 
-                        fontWeight: isActive(item.path) ? 600 : 400,
-                        color: isActive(item.path) ? 'primary.dark' : 'text.primary'
-                      }} 
-                    />
-                  </ListItemButton>
-                ))}
-              </List>
-            </Collapse>
-          </>
-        )}
 
         <ListItem disablePadding>
           <ListItemButton
